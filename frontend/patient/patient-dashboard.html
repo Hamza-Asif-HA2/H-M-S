@@ -1,0 +1,316 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Patient Portal — MediCore</title>
+  <link rel="stylesheet" href="../main.css">
+  <style>
+    .patient-layout { display:flex; min-height:100vh; }
+    .pat-sidebar { width:220px; background:var(--navy); border-right:1px solid var(--border); padding:16px 0; }
+    .pat-main { flex:1; display:flex; flex-direction:column; }
+    .pat-header { background:var(--card-bg); border-bottom:1px solid var(--border); padding:16px 24px; display:flex; justify-content:space-between; align-items:center; }
+    .pat-content { flex:1; padding:24px; overflow:auto; }
+    .pat-link { display:block; padding:12px 16px; color:var(--slate); text-decoration:none; border-left:3px solid transparent; transition:all .2s; }
+    .pat-link:hover, .pat-link.active { color:var(--emerald); border-left-color:var(--emerald); background:rgba(0,200,150,.08); }
+    .info-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:16px; margin-top:16px; }
+    .info-card { background:var(--navy-light); padding:16px; border-radius:8px; }
+    .info-label { font-size:.75rem; color:var(--slate); text-transform:uppercase; }
+    .info-value { font-size:1.1rem; color:var(--white); font-weight:600; margin-top:6px; }
+    .record-section { margin-bottom:28px; }
+    .bill-card { background:var(--card-bg); border:1px solid var(--border); border-radius:8px; padding:16px; margin-bottom:12px; }
+  </style>
+</head>
+<body>
+  <div class="patient-layout">
+    <!-- SIDEBAR -->
+    <aside class="pat-sidebar">
+      <div style="padding:16px; border-bottom:1px solid var(--border)">
+        <div style="font-weight:600; color:var(--emerald); margin-bottom:4px">🏥 Patient Portal</div>
+        <div id="pat-name" style="font-size:.75rem; color:var(--slate)">Loading...</div>
+        <div id="pat-id" style="font-size:.70rem; color:var(--slate-dark); margin-top:2px">ID: —</div>
+      </div>
+      <nav style="padding:12px 0">
+        <a href="#" onclick="switchPatTab('dashboard')" class="pat-link active">📊 Dashboard</a>
+        <a href="#" onclick="switchPatTab('records')" class="pat-link">📋 Medical Records</a>
+        <a href="#" onclick="switchPatTab('appointments')" class="pat-link">📅 Appointments</a>
+        <a href="#" onclick="switchPatTab('billing')" class="pat-link">💳 Billing</a>
+        <a href="#" onclick="switchPatTab('reports')" class="pat-link">📄 Reports</a>
+      </nav>
+      <div style="padding:16px 0; border-top:1px solid var(--border); margin-top:auto">
+        <button class="btn btn-ghost" style="width:calc(100% - 32px); margin:0 16px; text-align:left" onclick="patientLogout()">⏻ Logout</button>
+      </div>
+    </aside>
+
+    <main class="pat-main">
+      <!-- HEADER -->
+      <div class="pat-header">
+        <h2 style="margin:0">Patient Portal</h2>
+        <div style="display:flex; gap:12px">
+          <button class="btn btn-ghost btn-sm" onclick="loadCurrentPatTab()">↻ Refresh</button>
+          <a href="../appointment-booking.html" class="btn btn-primary btn-sm">+ Book Appointment</a>
+        </div>
+      </div>
+
+      <!-- CONTENT -->
+      <div class="pat-content">
+        <!-- DASHBOARD TAB -->
+        <div id="tab-dashboard" style="display:none">
+          <h3 style="margin-bottom:20px">📊 Your Health Dashboard</h3>
+          <div class="info-grid">
+            <div class="info-card">
+              <div class="info-label">Current Status</div>
+              <div class="info-value" id="status-val">—</div>
+              <div id="admission-badge" style="margin-top:8px; display:inline-block; padding:4px 8px; border-radius:999px; background:rgba(0,200,150,.12); color:var(--emerald); font-size:.75rem; font-weight:600">No active admission</div>
+            </div>
+            <div class="info-card">
+              <div class="info-label">Attending Doctor</div>
+              <div class="info-value" id="doctor-val">—</div>
+            </div>
+            <div class="info-card">
+              <div class="info-label">Department</div>
+              <div class="info-value" id="dept-val">—</div>
+            </div>
+            <div class="info-card">
+              <div class="info-label">Next Appointment</div>
+              <div class="info-value" id="next-appt-val">—</div>
+            </div>
+          </div>
+          <div style="margin-top:24px">
+            <h4>Quick Stats</h4>
+            <div style="margin-top:12px; display:grid; grid-template-columns:repeat(3,1fr); gap:12px">
+              <div class="info-card">
+                <div class="info-label">Total Visits</div>
+                <div class="info-value" id="visits-count">0</div>
+              </div>
+              <div class="info-card">
+                <div class="info-label">Active Prescriptions</div>
+                <div class="info-value" id="rx-count">0</div>
+              </div>
+              <div class="info-card">
+                <div class="info-label">Pending Bills</div>
+                <div class="info-value" id="bills-pending">—</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- RECORDS TAB -->
+        <div id="tab-records" style="display:none">
+          <h3 style="margin-bottom:16px">📋 Medical Records</h3>
+          <div id="records-container" style="display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:16px">
+            <p style="color:var(--slate)">Loading...</p>
+          </div>
+        </div>
+
+        <!-- APPOINTMENTS TAB -->
+        <div id="tab-appointments" style="display:none">
+          <h3 style="margin-bottom:16px">📅 Your Appointments</h3>
+          <div class="table-container">
+            <table>
+              <thead>
+                <tr><th>Date</th><th>Doctor</th><th>Type</th><th>Status</th><th>Action</th></tr>
+              </thead>
+              <tbody id="pat-appt-tbody">
+                <tr><td colspan="5" style="text-align:center;color:var(--slate);padding:24px">Loading...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- BILLING TAB -->
+        <div id="tab-billing" style="display:none">
+          <h3 style="margin-bottom:16px">💳 Billing & Invoices</h3>
+          <div id="bills-container">
+            <p style="color:var(--slate)">Loading...</p>
+          </div>
+        </div>
+
+        <!-- REPORTS TAB -->
+        <div id="tab-reports" style="display:none">
+          <h3 style="margin-bottom:16px">📄 Medical Reports</h3>
+          <div id="reports-container" style="display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:16px">
+            <p style="color:var(--slate)">Loading...</p>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="../js/app.js"></script>
+  <script>
+    const patient = Auth.getUser();
+    if (!patient || !patient.id) {
+      window.location.href = 'patient-portal.html';
+    }
+
+    document.getElementById('pat-name').textContent = patient?.name || 'Patient';
+    document.getElementById('pat-id').textContent = 'ID: ' + (patient?.id || '—');
+
+    function switchPatTab(tab) {
+      document.querySelectorAll('[id^="tab-"]').forEach(e => e.style.display = 'none');
+      document.getElementById('tab-' + tab).style.display = 'block';
+      document.querySelectorAll('.pat-link').forEach(e => e.classList.remove('active'));
+      event.target.classList.add('active');
+      loadCurrentPatTab();
+    }
+
+    async function loadCurrentPatTab() {
+      const active = document.querySelector('.pat-link.active').textContent.trim();
+      if (active.includes('Dashboard')) loadDashboard();
+      else if (active.includes('Medical Records')) loadRecords();
+      else if (active.includes('Appointments')) loadAppointments();
+      else if (active.includes('Billing')) loadBilling();
+      else if (active.includes('Reports')) loadReports();
+    }
+
+    async function loadDashboard() {
+      try {
+        const portal = await API.get(`/patients/${patient.id}/portal`);
+        const appts = await API.get(`/patients/${patient.id}/appointments`);
+        const current = portal.current_admission;
+        const statusText = current?.Status || current?.Admission_Status || 'Outpatient';
+        document.getElementById('status-val').textContent = statusText;
+        document.getElementById('admission-badge').textContent = current ? `Admission: ${statusText}` : 'No active admission';
+        document.getElementById('doctor-val').textContent = current?.Doctor_Name || 'Not assigned';
+        document.getElementById('dept-val').textContent = current?.Department || 'Not assigned';
+        
+        const nextAppt = (appts || []).find(a => a.Status === 'Scheduled');
+        document.getElementById('next-appt-val').textContent = nextAppt ? `${Fmt.date(nextAppt.Appointment_Date)} ${Fmt.time(nextAppt.Start_Time)}` : 'No upcoming';
+        
+        document.getElementById('visits-count').textContent = portal.medical_history?.length || 0;
+        document.getElementById('rx-count').textContent = portal.prescriptions?.length || 0;
+        document.getElementById('bills-pending').textContent = (portal.billing?.filter(b => b.Payment_Status === 'Pending')?.length || 0) + ' bills';
+      } catch (e) { console.error(e); }
+    }
+
+    async function loadRecords() {
+      try {
+        const profile = await API.get(`/patients/${patient.id}/profile`);
+        const container = document.getElementById('records-container');
+        const records = [
+          { title: 'Current Admission', data: profile.current_admission },
+          { title: 'Recent Medical History', data: profile.recent_medical_history?.[0] },
+          { title: 'Active Prescriptions', data: profile.active_prescriptions }
+        ].filter(r => r.data);
+
+        container.innerHTML = records.map(r => `
+          <div class="card" style="padding:16px">
+            <h4>${r.title}</h4>
+            <div style="margin-top:12px; font-size:.85rem; color:var(--slate)">
+              ${r.title === 'Current Admission' ? `
+                <div>Admission ID: ${r.data.Admission_ID}</div>
+                <div>Status: ${r.data.Status || r.data.Admission_Status || '—'}</div>
+                <div>Doctor: ${r.data.Doctor_Name || '—'}</div>
+                <div>Department: ${r.data.Department || '—'}</div>
+                <div>Room: ${r.data.Room_Number ? `Room ${r.data.Room_Number}` : '—'}${r.data.Bed_Number ? `, Bed ${r.data.Bed_Number}` : ''}</div>
+                <div>Admitted: ${Fmt.date(r.data.Admission_Date)}</div>
+                <div>Diagnosis: ${r.data.Diagnosis || '—'}</div>
+              ` : r.title === 'Active Prescriptions' ? `${Array.isArray(r.data) ? r.data.length : 0} record(s)` : (typeof r.data === 'string' ? r.data : JSON.stringify(r.data).substring(0, 200) + '...')}
+            </div>
+            <button class="btn btn-sm btn-primary" style="margin-top:12px" onclick="generatePDF(${patient.id}, 'record')">📄 Download PDF</button>
+          </div>
+        `).join('');
+      } catch (e) { console.error(e); }
+    }
+
+    async function loadAppointments() {
+      try {
+        const appts = await API.get(`/patients/${patient.id}/appointments`);
+        const tbody = document.getElementById('pat-appt-tbody');
+        tbody.innerHTML = (appts || []).map(a => `
+          <tr>
+            <td>${Fmt.date(a.Start_Time)}</td>
+            <td>Dr. ${a.Doctor_Name}</td>
+            <td><span class="badge badge-blue">${a.Type}</span></td>
+            <td>${Fmt.status(a.Status)}</td>
+            <td>
+              ${a.Status === 'Scheduled' ? `
+                <button class="btn btn-sm btn-ghost" onclick="cancelAppt(${a.Appointment_ID})" style="color:var(--red)">Cancel</button>
+              ` : '—'}
+            </td>
+          </tr>
+        `).join('') || '<tr><td colspan="5" style="text-align:center;color:var(--slate);padding:24px">No appointments</td></tr>';
+      } catch (e) { console.error(e); }
+    }
+
+    async function loadBilling() {
+      try {
+        const bills = await API.get(`/billing?patient_id=${patient.id}`);
+        const container = document.getElementById('bills-container');
+        container.innerHTML = (bills || []).map(b => `
+          <div class="bill-card">
+            <div style="display:flex; justify-content:space-between; align-items:start; margin-bottom:12px">
+              <div>
+                <div style="font-weight:600; color:var(--white)">Bill #${b.Bill_ID}</div>
+                <div style="font-size:.85rem; color:var(--slate)">${Fmt.date(b.Bill_Date)}</div>
+              </div>
+              <span class="badge ${b.Payment_Status === 'Paid' ? 'badge-green' : 'badge-amber'}">${b.Payment_Status}</span>
+            </div>
+            <div style="font-size:1.2rem; color:var(--emerald); font-weight:600; margin:12px 0">PKR ${b.Total_Amount?.toFixed(2) || '0.00'}</div>
+            <div style="display:flex; gap:8px">
+              <button class="btn btn-sm btn-primary" onclick="generatePDF(${b.Bill_ID}, 'bill')">📄 Download PDF</button>
+              ${b.Payment_Status === 'Pending' ? `<button class="btn btn-sm btn-emerald" onclick="payBill(${b.Bill_ID})">Pay Now</button>` : ''}
+            </div>
+          </div>
+        `).join('') || '<p style="color:var(--slate)">No billing records</p>';
+      } catch (e) { console.error(e); }
+    }
+
+    async function loadReports() {
+      try {
+        const profile = await API.get(`/patients/${patient.id}/profile`);
+        const reports = profile.lab_reports || [];
+        const container = document.getElementById('reports-container');
+        container.innerHTML = reports.map(r => `
+          <div class="card" style="padding:16px">
+            <div style="font-weight:600; color:var(--white)">${r.ReportName || 'Report'}</div>
+            <div style="font-size:.80rem; color:var(--slate-dark); margin-top:4px">${Fmt.date(r.ResultDate)}</div>
+            <div style="margin-top:12px; display:flex; gap:8px">
+              <button class="btn btn-sm btn-primary" onclick="downloadReport(${r.Report_ID})">📄 View/Download</button>
+              <button class="btn btn-sm btn-ghost" onclick="printReport(${r.Report_ID})">🖨️ Print</button>
+            </div>
+          </div>
+        `).join('') || '<p style="color:var(--slate); grid-column:1/-1">No reports available</p>';
+      } catch (e) { console.error(e); }
+    }
+
+    async function generatePDF(id, type) {
+      try {
+        Toast.loading('Generating PDF...');
+        const path = type === 'bill' ? `/billing/${id}/pdf` : `/patients/${patient.id}/${type}/pdf`;
+        const blob = await API.getBlob(path);
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${type}-${id}.pdf`;
+        a.click();
+        Toast.success('PDF downloaded');
+      } catch (e) { Toast.error('PDF generation failed: ' + e.message); }
+    }
+
+    async function downloadReport(id) { generatePDF(id, 'report'); }
+    async function printReport(id) { window.open(`patient-record.html?id=${patient.id}&report=${id}&print=1`); }
+    async function cancelAppt(id) {
+      if (!confirm('Cancel this appointment?')) return;
+      try {
+        await API.delete(`/appointments/${id}`);
+        Toast.success('Appointment cancelled');
+        loadAppointments();
+      } catch (e) { Toast.error(e.message); }
+    }
+
+    async function payBill(id) {
+      try {
+        await API.patch(`/billing/${id}/pay`, { payment_method: 'online' });
+        Toast.success('Payment processed');
+        loadBilling();
+      } catch (e) { Toast.error('Payment failed: ' + e.message); }
+    }
+
+    function patientLogout() { Auth.clear(); window.location.href = 'patient-portal.html'; }
+
+    // Load first tab
+    setTimeout(() => { document.querySelector('.pat-link').click(); }, 100);
+  </script>
+</body>
+</html>

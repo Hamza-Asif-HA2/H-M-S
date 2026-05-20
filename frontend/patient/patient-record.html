@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Patient Record — MediCore</title>
+  <link rel="stylesheet" href="../main.css">
+  <style>
+    .record-shell { max-width: 1100px; margin: 36px auto; padding: 0 20px 40px; }
+    .record-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .record-card { background: var(--card-bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; }
+    .record-card h3 { margin-bottom: 12px; }
+    .meta-list { display: grid; gap: 8px; font-size: .9rem; color: var(--white-dim); }
+    .section-title { margin: 28px 0 14px; }
+    .list-stack { display: grid; gap: 12px; }
+    .item-card { background: rgba(255,255,255,.03); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+    @media (max-width: 900px) { .record-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <nav class="navbar">
+    <div class="container nav-inner">
+      <a href="../index.html" class="nav-logo">🏥 MediCore</a>
+      <div class="nav-cta">
+        <a href="../appointment-booking.html" class="btn btn-primary btn-sm">Book Appointment</a>
+        <a href="patient-portal.html" class="btn btn-ghost btn-sm">Patient Portal</a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="record-shell">
+    <div class="card" style="padding:20px;margin-bottom:20px">
+      <div style="display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap">
+        <div>
+          <span class="section-label">Patient Record</span>
+          <h1 id="record-name" style="margin-top:8px">Loading...</h1>
+          <p id="record-meta" style="color:var(--slate);margin-top:8px">Fetching profile data from the database.</p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-ghost btn-sm" onclick="window.print()">Print</button>
+          <a href="patient-dashboard.html" class="btn btn-primary btn-sm">Patient Dashboard</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="record-grid">
+      <div class="record-card">
+        <h3>Demographics</h3>
+        <div id="record-demo" class="meta-list">Loading...</div>
+      </div>
+      <div class="record-card">
+        <h3>Current Admission</h3>
+        <div id="record-admission" class="meta-list">Loading...</div>
+      </div>
+    </div>
+
+    <h3 class="section-title">Active Prescriptions</h3>
+    <div id="record-prescriptions" class="list-stack"><div class="item-card">Loading...</div></div>
+
+    <h3 class="section-title">Recent Medical History</h3>
+    <div id="record-history" class="list-stack"><div class="item-card">Loading...</div></div>
+
+    <h3 class="section-title">Reports</h3>
+    <div id="record-reports" class="list-stack"><div class="item-card">Loading...</div></div>
+  </main>
+
+  <script src="../js/app.js"></script>
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const patientId = params.get('id');
+    const isPrint = params.get('print') === '1';
+
+    if (!Auth.getToken()) {
+      window.location.href = 'patient-portal.html';
+    }
+
+    async function loadRecord() {
+      if (!patientId) {
+        Toast.error('Missing patient id');
+        return;
+      }
+
+      try {
+        const profile = await API.get(`/patients/${patientId}/profile`);
+        const patient = profile.patient || {};
+        document.getElementById('record-name').textContent = patient.Full_Name || 'Patient Record';
+        document.getElementById('record-meta').textContent = `Patient ID ${patient.Patient_ID || patientId} · ${patient.Phone || 'No phone on file'} · ${patient.Email || 'No email on file'}`;
+        document.getElementById('record-demo').innerHTML = `
+          <div><strong>ID:</strong> ${patient.Patient_ID || '—'}</div>
+          <div><strong>DOB:</strong> ${patient.Date_Of_Birth ? Fmt.date(patient.Date_Of_Birth) : '—'}</div>
+          <div><strong>Gender:</strong> ${patient.Gender || '—'}</div>
+          <div><strong>Blood Group:</strong> ${patient.Blood_Group || '—'}</div>
+          <div><strong>Phone:</strong> ${patient.Phone || '—'}</div>
+          <div><strong>Email:</strong> ${patient.Email || '—'}</div>
+        `;
+
+        if (profile.current_admission) {
+          const adm = profile.current_admission;
+          document.getElementById('record-admission').innerHTML = `
+            <div><strong>Status:</strong> ${adm.Status || '—'}</div>
+            <div><strong>Department:</strong> ${adm.Department || '—'}</div>
+            <div><strong>Doctor:</strong> ${adm.Doctor_Name || '—'}</div>
+            <div><strong>Room:</strong> ${adm.Room_Number || '—'}</div>
+            <div><strong>Bed:</strong> ${adm.Bed_Number || '—'}</div>
+            <div><strong>Diagnosis:</strong> ${adm.Diagnosis || '—'}</div>
+            <div><strong>Admitted:</strong> ${Fmt.date(adm.Admission_Date)}</div>
+          `;
+        } else {
+          document.getElementById('record-admission').innerHTML = '<div>No active admission</div>';
+        }
+
+        const prescriptions = profile.active_prescriptions || [];
+        document.getElementById('record-prescriptions').innerHTML = prescriptions.length
+          ? prescriptions.map(p => `
+              <div class="item-card">
+                <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap">
+                  <strong>#${p.Prescription_ID}</strong>
+                  <span style="color:var(--slate)">${p.Issue_Date ? Fmt.date(p.Issue_Date) : ''}</span>
+                </div>
+                <div style="margin-top:8px;color:var(--white-dim)">${p.Medicine_Name || 'Medicine'}${p.Dosage ? ' · ' + p.Dosage : ''}${p.Frequency ? ' · ' + p.Frequency : ''}</div>
+              </div>
+            `).join('')
+          : '<div class="item-card">No active prescriptions</div>';
+
+        const history = profile.recent_medical_history || [];
+        document.getElementById('record-history').innerHTML = history.length
+          ? history.map(h => `
+              <div class="item-card">
+                <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap">
+                  <strong>${h.Visit_Date ? Fmt.date(h.Visit_Date) : 'Visit'}</strong>
+                  <span style="color:var(--slate)">${h.Diagnosis || ''}</span>
+                </div>
+                <div style="margin-top:8px;color:var(--white-dim)">${h.Treatment || 'No treatment notes'}</div>
+              </div>
+            `).join('')
+          : '<div class="item-card">No medical history found</div>';
+
+        const reports = profile.lab_reports || [];
+        document.getElementById('record-reports').innerHTML = reports.length
+          ? reports.map(r => `
+              <div class="item-card">
+                <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap">
+                  <strong>${r.ReportName || 'Report'}</strong>
+                  <span style="color:var(--slate)">${r.ResultDate ? Fmt.date(r.ResultDate) : ''}</span>
+                </div>
+                <div style="margin-top:8px;color:var(--white-dim)">${r.FilePath || 'No file linked'}</div>
+              </div>
+            `).join('')
+          : '<div class="item-card">No reports available</div>';
+
+        if (isPrint) setTimeout(() => window.print(), 300);
+      } catch (error) {
+        Toast.error(error.message || 'Failed to load patient record');
+      }
+    }
+
+    loadRecord();
+  </script>
+</body>
+</html>

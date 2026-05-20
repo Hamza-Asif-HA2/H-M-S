@@ -1,0 +1,214 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Book Appointment — MediCore</title>
+  <link rel="stylesheet" href="main.css">
+  <style>
+    .doctor-slot-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:12px; margin-top:12px; }
+    .doctor-slot-card {
+      border:2px solid var(--border); border-radius:8px; padding:12px;
+      background:var(--card-bg); cursor:pointer; transition:all .2s;
+      text-align:center;
+    }
+    .doctor-slot-card:hover { border-color:var(--emerald); }
+    .doctor-slot-card.selected { border-color:var(--emerald); background:rgba(0,200,150,.12); }
+    .doctor-slot-name { font-weight:600; color:var(--white); font-size:.9rem; }
+    .doctor-slot-spec { font-size:.75rem; color:var(--slate); margin-top:2px; }
+    .doctor-slot-rating { font-size:.75rem; color:var(--emerald); margin-top:4px; }
+
+    .time-slot-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(110px,1fr)); gap:8px; margin-top:12px; }
+    .time-slot {
+      border:2px solid var(--border); border-radius:6px; padding:10px 8px;
+      background:var(--card-bg); cursor:pointer; text-align:center; font-size:.85rem;
+      transition:all .2s; color:var(--slate);
+    }
+    .time-slot:hover:not(.disabled) { border-color:var(--emerald); }
+    .time-slot.available { color:var(--white); }
+    .time-slot.selected { border-color:var(--emerald); background:rgba(0,200,150,.12); color:var(--emerald); font-weight:600; }
+    .time-slot.disabled { opacity:.4; cursor:not-allowed; }
+  </style>
+</head>
+<body>
+  <div class="container" style="max-width:720px;margin:40px auto">
+    <div style="margin-bottom:24px">
+      <h2>📅 Book an Appointment</h2>
+      <p style="color:var(--slate)">Select a doctor and available time slot</p>
+    </div>
+
+    <div class="card" style="padding:24px">
+      <!-- Step 1: Select Department -->
+      <div class="form-group">
+        <label>Select Department</label>
+        <select id="dept-select" class="form-control" onchange="loadDoctors()">
+          <option value="">Choose a department...</option>
+        </select>
+      </div>
+
+      <!-- Step 2: Select Doctor -->
+      <div class="form-group" style="margin-top:24px">
+        <label>Available Doctors</label>
+        <div class="doctor-slot-grid" id="doctors-container">
+          <p style="color:var(--slate)">Select a department first</p>
+        </div>
+      </div>
+
+      <!-- Step 3: Select Date -->
+      <div class="form-group" style="margin-top:24px">
+        <label>Preferred Date</label>
+        <input id="appt-date" class="form-control" type="date" onchange="loadTimeSlots()"/>
+      </div>
+
+      <!-- Step 4: Select Time -->
+      <div class="form-group" style="margin-top:24px">
+        <label id="time-label" style="display:none">Available Time Slots</label>
+        <div class="time-slot-grid" id="time-slots-container" style="display:none">
+          <p style="color:var(--slate); grid-column:1/-1">Select a date to see available slots</p>
+        </div>
+      </div>
+
+      <!-- Step 5: Appointment Type & Notes -->
+      <div class="form-group" style="margin-top:24px">
+        <label>Appointment Type</label>
+        <select id="appt-type" class="form-control">
+          <option>Routine Checkup</option>
+          <option>Follow-up</option>
+          <option>Consultation</option>
+          <option>Emergency</option>
+        </select>
+      </div>
+
+      <div class="form-group" style="margin-top:16px">
+        <label>Additional Notes</label>
+        <textarea id="appt-notes" class="form-control" placeholder="Any specific concerns or symptoms..."></textarea>
+      </div>
+
+      <!-- Submit -->
+      <div style="margin-top:24px; display:flex; gap:12px">
+        <button class="btn btn-primary" onclick="bookAppointment()">Book Appointment</button>
+        <button class="btn btn-ghost" onclick="window.history.back()">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/app.js"></script>
+  <script>
+    let selectedDoctor = null;
+    let selectedTime = null;
+
+    // Load departments on page load
+    async function loadDepartments() {
+      try {
+        const depts = await API.get('/resources/departments');
+        const select = document.getElementById('dept-select');
+        select.innerHTML = '<option value="">Choose a department...</option>' + 
+          (depts || []).map(d => `<option value="${d.Department_ID}">${d.Name}</option>`).join('');
+      } catch (e) { Toast.error('Failed to load departments'); }
+    }
+
+    async function loadDoctors() {
+      const deptId = document.getElementById('dept-select').value;
+      if (!deptId) {
+        document.getElementById('doctors-container').innerHTML = '<p style="color:var(--slate)">Select a department first</p>';
+        selectedDoctor = null;
+        return;
+      }
+
+      try {
+        const doctors = await API.get(`/doctors?department=${deptId}`);
+        const container = document.getElementById('doctors-container');
+        container.innerHTML = (doctors || []).map(d => `
+          <div class="doctor-slot-card" onclick="selectDoctor(this, ${d.Doctor_ID})">
+            <div class="doctor-slot-name">${d.Full_Name}</div>
+            <div class="doctor-slot-spec">${d.Specialization}</div>
+            <div class="doctor-slot-rating">${d.Department || ''}</div>
+          </div>
+        `).join('');
+      } catch (e) { Toast.error('Failed to load doctors'); }
+    }
+
+    function selectDoctor(element, doctorId) {
+      document.querySelectorAll('.doctor-slot-card').forEach(e => e.classList.remove('selected'));
+      element.classList.add('selected');
+      selectedDoctor = doctorId;
+      document.getElementById('appt-date').focus();
+    }
+
+    async function loadTimeSlots() {
+      if (!selectedDoctor) return Toast.error('Select a doctor first');
+      
+      const date = document.getElementById('appt-date').value;
+      if (!date) return;
+
+      try {
+        // Get doctor availability and existing appointments
+        const availability = await API.get(`/appointments/availability/${selectedDoctor}?date=${date}`);
+        const container = document.getElementById('time-slots-container');
+        document.getElementById('time-label').style.display = 'block';
+        
+        if (!availability || !availability.slots || availability.slots.length === 0) {
+          container.style.display = 'grid';
+          container.innerHTML = '<p style="color:var(--red); grid-column:1/-1">No available slots for this doctor on this date</p>';
+          return;
+        }
+
+        container.innerHTML = availability.slots.map(slot => {
+          const isAvailable = slot.available !== false;
+          return `
+            <div class="time-slot ${isAvailable ? 'available' : 'disabled'}" 
+              ${isAvailable ? `onclick="selectTimeSlot(this, '${slot.time}')"` : ''}>
+              ${slot.time}
+            </div>
+          `;
+        }).join('');
+        container.style.display = 'grid';
+      } catch (e) {
+        console.error(e);
+        Toast.error('Failed to load available slots');
+      }
+    }
+
+    function selectTimeSlot(element, time) {
+      document.querySelectorAll('.time-slot.available').forEach(e => e.classList.remove('selected'));
+      element.classList.add('selected');
+      selectedTime = time;
+    }
+
+    async function bookAppointment() {
+      if (!selectedDoctor) return Toast.error('Select a doctor');
+      if (!document.getElementById('appt-date').value) return Toast.error('Select a date');
+      if (!selectedTime) return Toast.error('Select a time');
+
+      const patient = Auth.getUser();
+      if (!patient || !patient.id) return Toast.error('Login as patient first'), window.location.href = 'patient/patient-portal.html';
+
+      const data = {
+        patient_id: patient.id,
+        doctor_id: selectedDoctor,
+        appointment_date: document.getElementById('appt-date').value,
+        start_time: selectedTime,
+        end_time: addMinutes(selectedTime, 30),
+        type: document.getElementById('appt-type').value,
+        reason: document.getElementById('appt-notes').value || null
+      };
+
+      try {
+        const res = await API.post('/appointments', data);
+        const apptId = res.appointment_id || res.appointmentId || res.id || '—';
+        Toast.success('Appointment booked! ID: ' + apptId);
+        setTimeout(() => { window.location.href = 'patient/patient-portal.html'; }, 2000);
+      } catch (e) { Toast.error('Booking failed: ' + e.message); }
+    }
+
+    function addMinutes(time, mins) {
+      const [h, m] = time.split(':').map(Number);
+      const total = h * 60 + m + mins;
+      const hh = String(Math.floor(total / 60)).padStart(2, '0');
+      const mm = String(total % 60).padStart(2, '0');
+      return `${hh}:${mm}`;
+    }
+
+    loadDepartments();
+  </script>
+</body>
+</html>

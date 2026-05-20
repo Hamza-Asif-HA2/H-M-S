@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Patient Portal — MediCore</title>
+  <link rel="stylesheet" href="../main.css" />
+</head>
+<body>
+  <nav class="navbar">
+    <div class="container nav-inner">
+      <a href="../index.html" class="nav-logo">🏥 MediCore</a>
+      <div class="nav-cta"><a href="../appointment-booking.html" class="btn btn-primary btn-sm">Book Appointment</a></div>
+    </div>
+  </nav>
+
+  <section class="section">
+    <div class="container">
+      <div class="card" style="max-width:920px;margin:40px auto;padding:28px">
+        <h2>Patient Portal</h2>
+        <p>Login with Patient ID and PIN to view profile details, current medication, medical history, reports and billing.</p>
+        <div id="login-box">
+          <div class="form-row">
+            <div class="form-group"><label>Patient ID</label><input id="pp-id" class="form-control" type="number"/></div>
+            <div class="form-group"><label>PIN</label><input id="pp-pin" class="form-control" type="password"/></div>
+          </div>
+          <div style="margin-top:12px"><button class="btn btn-primary" onclick="patientLogin()">Login</button></div>
+        </div>
+
+        <div id="portal" style="display:none;margin-top:18px">
+          <h3 id="pt-name">—</h3>
+          <div id="pt-info"></div>
+          <h4>Current Admission</h4>
+          <div id="pt-admission"></div>
+          <h4>Current Medication</h4>
+          <div id="pt-prescriptions"></div>
+          <h4>Medical History</h4>
+          <div id="pt-history"></div>
+          <h4>Reports</h4>
+          <div id="pt-reports"></div>
+          <h4>Billing Summary</h4>
+          <div id="pt-billing"></div>
+          <div style="margin-top:12px"><button class="btn" onclick="logoutPatient()">Logout</button></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <script src="../js/app.js"></script>
+  <script>
+    async function patientLogin(){
+      const id = parseInt(document.getElementById('pp-id').value);
+      const pin = document.getElementById('pp-pin').value;
+      if(!id || !pin) return Toast.error('Enter ID and PIN');
+      try{
+        const res = await API.post('/auth/patient/login',{ patient_id: id, pin });
+        Auth.setSession(res.token, { id: res.user.id, name: res.user.name, role: 'Patient' });
+        // Redirect to new enhanced patient dashboard
+        window.location.href = 'patient-dashboard.html';
+      }catch(e){ Toast.error(e.message); }
+    }
+    async function loadPortal(id){
+      try{
+        const data = await API.get(`/patients/${id}/profile`);
+        document.getElementById('login-box').style.display='none';
+        document.getElementById('portal').style.display='block';
+        const patient = data.patient || {};
+        document.getElementById('pt-name').textContent = patient.Full_Name || '—';
+        document.getElementById('pt-info').innerHTML = `<div>${patient.Patient_ID || '—'} · ${patient.Blood_Group || '—'} · ${patient.Phone || '—'}</div>`;
+        document.getElementById('pt-admission').innerHTML = data.current_admission ? `<div class="card"><strong>${data.current_admission.Department || 'Ward'}</strong><div>${data.current_admission.Room_Number || 'Room'} · Bed ${data.current_admission.Bed_Number || '—'}</div><div style="margin-top:6px">${data.current_admission.Diagnosis || 'Ongoing treatment'}</div></div>` : '<div>No active admission</div>';
+        document.getElementById('pt-prescriptions').innerHTML = data.active_prescriptions && data.active_prescriptions.length ? data.active_prescriptions.map(p=>`<div class="card"><strong>${p.Prescription_ID}</strong> ${new Date(p.Issue_Date).toLocaleDateString()}<div>${p.Medicine_Name || ''}${p.Dosage ? ' · ' + p.Dosage : ''}${p.Frequency ? ' · ' + p.Frequency : ''}</div></div>`).join('') : '<div>None</div>';
+        document.getElementById('pt-history').innerHTML = data.recent_medical_history && data.recent_medical_history.length ? data.recent_medical_history.map(h=>`<div class="card"><strong>${new Date(h.Visit_Date).toLocaleDateString()}</strong><div>${h.Diagnosis}</div><div style="margin-top:6px">${h.Treatment || ''}</div></div>`).join('') : '<div>None</div>';
+        document.getElementById('pt-reports').innerHTML = data.lab_reports && data.lab_reports.length ? data.lab_reports.map(r=>`<div class="card"><strong>${r.ReportName || 'Report'}</strong><div>${r.ResultDate ? new Date(r.ResultDate).toLocaleDateString() : ''}</div><div>${r.FilePath || ''}</div></div>`).join('') : '<div>No reports available</div>';
+        document.getElementById('pt-billing').innerHTML = data.billing && data.billing.length
+          ? data.billing.map(b=>`<div class="card">${b.Bill_Date} · ${Fmt.currency(b.Total_Amount)} · Paid ${Fmt.currency(b.Amount_Paid)} · ${b.Payment_Status}</div>`).join('')
+          : '<div>No bills</div>';
+      }catch(e){ Toast.error('Failed to load portal'); }
+    }
+    function logoutPatient(){ Auth.clear(); document.getElementById('portal').style.display='none'; document.getElementById('login-box').style.display='block'; }
+  </script>
+</body>
+</html>

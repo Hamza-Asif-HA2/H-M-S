@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Book Appointment — MediCore HMS</title>
+  <link rel="stylesheet" href="./main.css">
+  <style>
+    .appt-layout { display:grid; grid-template-columns:1fr 380px; gap:32px; align-items:start; }
+    .appt-form-card { background:var(--card-bg); border:1px solid var(--border); border-radius:var(--radius-lg); padding:36px; }
+    .step-indicator { display:flex; gap:0; margin-bottom:36px; }
+    .step-ind-item {
+      flex:1; position:relative; text-align:center;
+    }
+    .step-ind-item::before {
+      content:''; position:absolute; top:18px; left:50%; right:-50%; height:2px;
+      background:var(--border);
+    }
+    .step-ind-item:last-child::before { display:none; }
+    .step-ind-item.done::before, .step-ind-item.active::before { background:var(--emerald); }
+    .step-dot {
+      width:36px; height:36px; border-radius:50%; margin:0 auto 8px;
+      background:var(--navy); border:2px solid var(--border);
+      display:flex; align-items:center; justify-content:center;
+      font-size:0.82rem; font-weight:600; color:var(--slate);
+      position:relative; z-index:1;
+    }
+    .step-ind-item.active .step-dot { border-color:var(--emerald); color:var(--emerald); background:rgba(0,200,150,.1); }
+    .step-ind-item.done .step-dot   { background:var(--emerald); color:var(--navy); border-color:var(--emerald); }
+    .step-ind-item span { font-size:0.72rem; color:var(--slate); display:block; }
+    .step-ind-item.active span { color:var(--white-dim); }
+    
+    .form-step { display:none; }
+    .form-step.active { display:block; animation:fadeUp .4s ease; }
+
+    /* Doctor selector grid */
+    .doctor-selector { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+    .doc-select-card {
+      border:2px solid var(--border); border-radius:var(--radius); padding:16px;
+      cursor:pointer; transition:var(--transition);
+      display:flex; align-items:center; gap:12px;
+    }
+    .doc-select-card:hover { border-color:rgba(0,200,150,.3); background:rgba(0,200,150,.04); }
+    .doc-select-card.selected { border-color:var(--emerald); background:rgba(0,200,150,.08); }
+    .doc-mini-avatar {
+      width:44px; height:44px; border-radius:10px; flex-shrink:0;
+      background:linear-gradient(135deg,var(--navy-light),var(--emerald-dim));
+      display:flex; align-items:center; justify-content:center;
+      font-family:var(--font-display); font-weight:700; color:var(--white); font-size:.9rem;
+    }
+    .doc-mini-name  { font-weight:600; font-size:.85rem; color:var(--white); }
+    .doc-mini-spec  { font-size:.72rem; color:var(--slate); }
+
+    /* Time slots */
+    .slot-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
+    .slot-btn {
+      padding:10px; border-radius:8px; border:1px solid var(--border);
+      background:rgba(255,255,255,.04); color:var(--white-dim); font-size:.8rem;
+      cursor:pointer; transition:var(--transition); text-align:center;
+    }
+    .slot-btn:hover:not(.booked) { border-color:var(--emerald); color:var(--emerald); }
+    .slot-btn.selected { background:var(--emerald); color:var(--navy); border-color:var(--emerald); font-weight:600; }
+    .slot-btn.booked { opacity:.4; cursor:not-allowed; text-decoration:line-through; }
+    
+    /* Summary sidebar */
+    .appt-summary { position:sticky; top:90px; }
+    .summary-card { background:var(--card-bg); border:1px solid var(--border); border-radius:var(--radius-lg); padding:28px; }
+    .summary-item { display:flex; justify-content:space-between; align-items:center; padding:12px 0; border-bottom:1px solid var(--border); }
+    .summary-item:last-child { border-bottom:none; }
+    .summary-label { font-size:.82rem; color:var(--slate); }
+    .summary-val   { font-size:.88rem; color:var(--white); font-weight:500; text-align:right; max-width:55%; }
+
+    /* Confirmation screen */
+    .confirm-screen { text-align:center; padding:40px 0; display:none; }
+    .confirm-icon { font-size:64px; margin-bottom:20px; display:block; }
+    .confirm-id   { background:rgba(0,200,150,.1); border:1px solid rgba(0,200,150,.25); border-radius:10px; 
+                    padding:12px 24px; display:inline-block; margin:20px 0; }
+    .confirm-id strong { font-family:var(--font-display); font-size:1.4rem; color:var(--emerald); }
+
+    @media(max-width:900px){ 
+      .appt-layout{ grid-template-columns:1fr; } 
+      .appt-summary{ position:static; }
+      .doctor-selector{ grid-template-columns:1fr; }
+      .slot-grid{ grid-template-columns:repeat(3,1fr); }
+    }
+    @media(max-width:480px){ .slot-grid{ grid-template-columns:repeat(2,1fr); } }
+  </style>
+</head>
+<body>
+<nav class="navbar">
+  <div class="container nav-inner">
+    <a href="index.html" class="nav-logo">
+      <div class="nav-logo-icon">🏥</div>
+      <span class="nav-logo-text">Medi<span>Core</span></span>
+    </a>
+    <ul class="nav-links">
+      <li><a href="index.html">Home</a></li>
+      <li><a href="about.html">About</a></li>
+      <li><a href="appointment.html" class="active">Appointment</a></li>
+      <li><a href="contact.html">Contact</a></li>
+    </ul>
+    <div class="nav-cta">
+      <a href="patient/patient-portal.html" class="btn btn-ghost btn-sm">Patient Portal</a>
+      <a href="admin/dashboard.html" class="btn btn-primary btn-sm">Admin Panel</a>
+    </div>
+    <button class="nav-hamburger"><span></span><span></span><span></span></button>
+  </div>
+</nav>
+
+<div class="page-header">
+  <div class="container">
+    <h1>Book Appointment</h1>
+    <p>Choose your doctor, pick a time slot, and confirm. Conflict-free scheduling guaranteed.</p>
+  </div>
+</div>
+
+<section class="section">
+  <div class="container">
+    <div class="appt-layout">
+      <!-- FORM -->
+      <div class="appt-form-card">
+        <!-- Step indicator -->
+        <div class="step-indicator" id="step-indicator">
+          <div class="step-ind-item active" data-step="1">
+            <div class="step-dot">1</div><span>Your Info</span>
+          </div>
+          <div class="step-ind-item" data-step="2">
+            <div class="step-dot">2</div><span>Doctor</span>
+          </div>
+          <div class="step-ind-item" data-step="3">
+            <div class="step-dot">3</div><span>Date & Time</span>
+          </div>
+          <div class="step-ind-item" data-step="4">
+            <div class="step-dot">4</div><span>Confirm</span>
+          </div>
+        </div>
+
+        <!-- Step 1: Patient Info -->
+        <div class="form-step active" id="step-1">
+          <h3 style="margin-bottom:24px">Your Information</h3>
+          <p style="color:var(--slate);margin-bottom:18px" data-animate>Tip: If you're a returning patient enter your Patient ID to autofill portal data. New patients can register at reception.</p>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Patient ID <span class="req">*</span></label>
+              <input type="number" class="form-control" id="f-patient-id" placeholder="e.g. 1001" min="1000">
+              <div class="form-hint">Enter your Patient ID if you're registered. New? See admin.</div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Full Name <span class="req">*</span></label>
+              <input type="text" class="form-control" id="f-patient-name" placeholder="Your full name">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Phone <span class="req">*</span></label>
+              <input type="tel" class="form-control" id="f-phone" placeholder="0300-1234567">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Appointment Type</label>
+              <select class="form-control" id="f-type">
+                <option value="Consultation">Consultation</option>
+                <option value="Follow-Up">Follow-Up</option>
+                <option value="Procedure">Procedure</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Reason / Symptoms</label>
+            <textarea class="form-control" id="f-reason" placeholder="Briefly describe your symptoms or reason for visit..."></textarea>
+          </div>
+          <button class="btn btn-primary" onclick="nextStep(2)">Continue →</button>
+        </div>
+
+        <!-- Step 2: Doctor Selection -->
+        <div class="form-step" id="step-2">
+          <h3 style="margin-bottom:8px">Select a Doctor</h3>
+          <p style="margin-bottom:24px;font-size:.88rem">Filter by department to find the right specialist.</p>
+          
+          <div class="form-row" style="margin-bottom:20px">
+            <div class="form-group">
+              <label class="form-label">Department</label>
+              <select class="form-control" id="f-dept" onchange="filterDoctors()">
+                <option value="">All Departments</option>
+              </select>
+            </div>
+          </div>
+          <div class="doctor-selector" id="doctor-selector">Loading doctors...</div>
+          <div style="display:flex;gap:12px;margin-top:28px">
+            <button class="btn btn-ghost" onclick="prevStep(1)">← Back</button>
+            <button class="btn btn-primary" onclick="nextStep(3)">Continue →</button>
+          </div>
+        </div>
+
+        <!-- Step 3: Date & Time -->
+        <div class="form-step" id="step-3">
+          <h3 style="margin-bottom:24px">Pick Date & Time</h3>
+          <p style="color:var(--slate);margin-bottom:8px" data-animate>We display only conflict-free slots. Selecting a slot reserves it briefly while you confirm.</p>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Appointment Date <span class="req">*</span></label>
+              <input type="date" class="form-control" id="f-date" onchange="loadSlots()">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Duration</label>
+              <select class="form-control" id="f-duration">
+                <option value="30">30 minutes</option>
+                <option value="45">45 minutes</option>
+                <option value="60">1 hour</option>
+              </select>
+            </div>
+          </div>
+          <label class="form-label">Available Slots</label>
+          <div class="slot-grid" id="slot-grid">
+            <p style="grid-column:1/-1;color:var(--slate);font-size:.85rem">Select a doctor and date first</p>
+          </div>
+          <div style="display:flex;gap:12px;margin-top:28px">
+            <button class="btn btn-ghost" onclick="prevStep(2)">← Back</button>
+            <button class="btn btn-primary" onclick="nextStep(4)">Review Booking →</button>
+          </div>
+        </div>
+
+        <!-- Step 4: Confirm -->
+        <div class="form-step" id="step-4">
+          <h3 style="margin-bottom:24px">Confirm Appointment</h3>
+          <div id="booking-preview"></div>
+          <div class="form-row" style="margin-top:24px">
+            <div></div>
+          </div>
+          <div style="display:flex;gap:12px;margin-top:28px">
+            <button class="btn btn-ghost" onclick="prevStep(3)">← Back</button>
+            <button class="btn btn-primary" id="confirm-btn" onclick="submitBooking()">✓ Confirm Booking</button>
+          </div>
+        </div>
+
+        <!-- Confirmation screen -->
+        <div class="confirm-screen" id="confirm-screen">
+          <span class="confirm-icon">✅</span>
+          <h2>Booking Confirmed!</h2>
+          <p>Your appointment has been booked successfully. You will receive a confirmation that updates in the patient portal and in the admin dashboard.</p>
+          <div class="confirm-id">
+            Appointment ID: <strong id="appt-confirm-id">—</strong>
+          </div>
+          <p style="font-size:.85rem;max-width:380px;margin:0 auto 24px">
+            Please save your Appointment ID. You'll need it to check in at the reception desk.
+          </p>
+          <a href="index.html" class="btn btn-primary">Back to Home</a>
+        </div>
+      </div>
+
+      <!-- SUMMARY SIDEBAR -->
+      <div class="appt-summary">
+        <div class="summary-card">
+          <h4 style="margin-bottom:20px">Booking Summary</h4>
+          <div class="summary-item">
+            <span class="summary-label">Patient</span>
+            <span class="summary-val" id="sum-patient">—</span>
+          </div>
+          <div class="summary-item">
+            <span class="summary-label">Doctor</span>
+            <span class="summary-val" id="sum-doctor">—</span>
+          </div>
+          <div class="summary-item">
+            <span class="summary-label">Specialization</span>
+            <span class="summary-val" id="sum-spec">—</span>
+          </div>
+          <div class="summary-item">
+            <span class="summary-label">Date</span>
+            <span class="summary-val" id="sum-date">—</span>
+          </div>
+          <div class="summary-item">
+            <span class="summary-label">Time</span>
+            <span class="summary-val" id="sum-time">—</span>
+          </div>
+          <div class="summary-item">
+            <span class="summary-label">Type</span>
+            <span class="summary-val" id="sum-type">—</span>
+          </div>
+          <div class="summary-item">
+            <span class="summary-label">Charge</span>
+            <span class="summary-val" id="sum-fee">PKR 1,000</span>
+          </div>
+        </div>
+
+        <!-- Availability notice -->
+        <div class="card" style="margin-top:16px;padding:20px">
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+            <span style="font-size:20px">🛡️</span>
+            <strong style="color:var(--white);font-size:.9rem">Overbooking Protection</strong>
+          </div>
+          <p style="font-size:.8rem">Time slots already booked by other patients are automatically disabled. No conflicts, guaranteed.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="container">
+    <div class="footer-bottom" style="padding-top:0;border-top:none">
+      <span>© 2026 MediCore HMS</span>
+    </div>
+  </div>
+</footer>
+
+<script src="js/app.js"></script>
+<script>
+let currentStep = 1;
+let selectedDoctor = null;
+let selectedSlot = null;
+let allDoctors = [];
+const APPOINTMENT_FEE = 1000;
+
+// Set min date to today
+document.getElementById('f-date').min = new Date().toISOString().split('T')[0];
+
+async function init() {
+  try {
+    // Load departments
+    const depts = await API.get('/resources/departments');
+    const sel = document.getElementById('f-dept');
+    depts.forEach(d => sel.innerHTML += `<option value="${d.Department_ID}">${d.Name}</option>`);
+    // Load doctors
+    allDoctors = await API.get('/doctors');
+    renderDoctors(allDoctors);
+  } catch { Toast.error('Failed to load data. Is the server running?'); }
+}
+
+function renderDoctors(docs) {
+  const grid = document.getElementById('doctor-selector');
+  if (!docs.length) { grid.innerHTML = '<p style="color:var(--slate)">No doctors found</p>'; return; }
+  grid.innerHTML = docs.map(d => `
+    <div class="doc-select-card ${selectedDoctor?.Doctor_ID === d.Doctor_ID ? 'selected' : ''}" 
+         onclick="selectDoctor(${JSON.stringify(d).replace(/"/g,'&quot;')})">
+      <div class="doc-mini-avatar">${d.Full_Name.split(' ').filter(w=>/[A-Z]/.test(w[0])).slice(-2).map(w=>w[0]).join('')}</div>
+      <div>
+        <div class="doc-mini-name">${d.Full_Name}</div>
+        <div class="doc-mini-spec">${d.Specialization}</div>
+        <span class="badge ${d.Is_Available?'badge-green':'badge-red'} badge-dot" style="margin-top:4px;font-size:.68rem">
+          ${d.Is_Available?'Available':'Busy'}
+        </span>
+      </div>
+    </div>`).join('');
+}
+
+function filterDoctors() {
+  const deptId = parseInt(document.getElementById('f-dept').value);
+  const filtered = deptId ? allDoctors.filter(d => d.Department_ID === deptId) : allDoctors;
+  renderDoctors(filtered);
+}
+
+function selectDoctor(doc) {
+  selectedDoctor = doc;
+  document.querySelectorAll('.doc-select-card').forEach(c => c.classList.remove('selected'));
+  event.currentTarget.classList.add('selected');
+  document.getElementById('sum-doctor').textContent = doc.Full_Name;
+  document.getElementById('sum-spec').textContent = doc.Specialization;
+    document.getElementById('sum-fee').textContent = `PKR ${APPOINTMENT_FEE.toLocaleString()}`;
+  Toast.success(`${doc.Full_Name} selected`);
+}
+
+async function loadSlots() {
+  const date = document.getElementById('f-date').value;
+  document.getElementById('sum-date').textContent = Fmt.date(date);
+  if (!selectedDoctor || !date) return;
+  const grid = document.getElementById('slot-grid');
+  grid.innerHTML = '<p style="grid-column:1/-1;color:var(--slate)">Loading slots...</p>';
+  try {
+    const availability = await API.get(`/appointments/availability/${selectedDoctor.Doctor_ID}?date=${date}`);
+    const slots = availability?.slots || [];
+    if (!slots.length) {
+      grid.innerHTML = '<p style="grid-column:1/-1;color:var(--slate)">Doctor not available on this day</p>';
+      return; 
+    }
+    // Backend returns slots as { time: 'HH:MM', available: true }
+    grid.innerHTML = slots.map(sl => {
+      const time = sl.time || sl.Time || sl.start || '';
+      const isAvailable = sl.available !== false;
+      const selected = selectedSlot?.start === time ? 'selected' : '';
+      const bookedCls = isAvailable ? '' : 'booked';
+      const disabled = isAvailable ? '' : 'disabled';
+      return `
+        <button class="slot-btn ${bookedCls} ${selected}"
+          ${disabled} onclick="selectSlot('${time}')">
+          ${time}
+        </button>`;
+    }).join('');
+  } catch { Toast.error('Failed to load slots'); }
+}
+
+function selectSlot(start) {
+  // Compute end time based on chosen duration
+  const duration = parseInt(document.getElementById('f-duration').value || '30', 10);
+  const end = addMinutes(start, duration);
+  selectedSlot = { start, end };
+  document.querySelectorAll('.slot-btn').forEach(b => b.classList.remove('selected'));
+  try { event.currentTarget.classList.add('selected'); } catch (e) {}
+  document.getElementById('sum-time').textContent = `${start} – ${end}`;
+}
+
+function addMinutes(time, mins) {
+  const [h, m] = (time || '00:00').split(':').map(Number);
+  const total = h * 60 + m + mins;
+  const hh = String(Math.floor(total / 60)).padStart(2, '0');
+  const mm = String(total % 60).padStart(2, '0');
+  return `${hh}:${mm}`;
+}
+
+function nextStep(n) {
+  // Validate current step
+  if (currentStep === 1) {
+    const pid = document.getElementById('f-patient-id').value;
+    const name = document.getElementById('f-patient-name').value;
+    const phone = document.getElementById('f-phone').value;
+    if (!pid || !name || !phone) { Toast.error('Please fill all required fields'); return; }
+    document.getElementById('sum-patient').textContent = `#${pid} · ${name}`;
+    document.getElementById('sum-type').textContent = document.getElementById('f-type').value;
+  }
+  if (currentStep === 2 && !selectedDoctor) { Toast.error('Please select a doctor'); return; }
+  if (currentStep === 3) {
+    if (!document.getElementById('f-date').value) { Toast.error('Please select a date'); return; }
+    if (!selectedSlot) { Toast.error('Please select a time slot'); return; }
+    // Build preview
+    document.getElementById('booking-preview').innerHTML = `
+      <div class="card" style="padding:20px">
+        ${['Patient ID','Doctor','Date','Time','Type','Reason','Charge'].map((l,i) => {
+          const vals = [
+            document.getElementById('f-patient-id').value,
+            selectedDoctor?.Full_Name,
+            Fmt.date(document.getElementById('f-date').value),
+            `${selectedSlot.start} – ${selectedSlot.end}`,
+            document.getElementById('f-type').value,
+            document.getElementById('f-reason').value || '—',
+            `PKR ${APPOINTMENT_FEE.toLocaleString()}`
+          ];
+          return `<div class="summary-item"><span class="summary-label">${l}</span><span class="summary-val">${vals[i]}</span></div>`;
+        }).join('')}
+      </div>`;
+  }
+  document.getElementById(`step-${currentStep}`).classList.remove('active');
+  currentStep = n;
+  document.getElementById(`step-${n}`).classList.add('active');
+  // Update indicator
+  document.querySelectorAll('.step-ind-item').forEach((el, i) => {
+    el.classList.toggle('active', i+1 === n);
+    el.classList.toggle('done', i+1 < n);
+  });
+}
+
+function prevStep(n) { nextStep(n); }
+
+async function submitBooking() {
+  const btn = document.getElementById('confirm-btn');
+  btn.disabled = true; btn.textContent = 'Booking...';
+  try {
+    const result = await API.post('/appointments', {
+      patient_id: parseInt(document.getElementById('f-patient-id').value),
+      doctor_id:  selectedDoctor.Doctor_ID,
+      appointment_date: document.getElementById('f-date').value,
+      start_time: selectedSlot.start + ':00',
+      end_time:   selectedSlot.end   + ':00',
+      type:   document.getElementById('f-type').value,
+      reason: document.getElementById('f-reason').value || null,
+    });
+    // Show confirm screen
+    document.getElementById('step-4').style.display = 'none';
+    document.getElementById('step-indicator').style.display = 'none';
+    const apptId = result.appointment_id || result.appointmentId || result.id || '—';
+    document.getElementById('appt-confirm-id').textContent = apptId;
+    document.getElementById('confirm-screen').style.display = 'block';
+  } catch (err) {
+    Toast.error(err.message);
+    btn.disabled = false; btn.textContent = '✓ Confirm Booking';
+  }
+}
+
+init();
+</script>
+</body>
+</html>

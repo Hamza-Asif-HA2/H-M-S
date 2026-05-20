@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Billing — MediCore Admin</title>
+  <link rel="stylesheet" href="../main.css">
+  <style>
+    .bill-row { display:grid; grid-template-columns:100px 1fr 1fr 1fr 150px 80px; gap:12px; align-items:center; padding:12px; border-bottom:1px solid var(--border); }
+    .bill-row:hover { background:rgba(255,255,255,.02); }
+    .bill-row header { font-weight:600; background:rgba(255,255,255,.04); }
+    .bill-badge { padding:4px 8px; border-radius:4px; font-size:.75rem; font-weight:600; }
+  </style>
+</head>
+<body>
+<div class="admin-layout">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header"><a href="../index.html" class="nav-logo"><div class="nav-logo-icon">🏥</div><span class="nav-logo-text">Medi<span>Core</span></span></a></div>
+    <nav class="sidebar-nav">
+      <div class="sidebar-section"><div class="sidebar-section-label">Main</div>
+        <a href="dashboard.html" class="sidebar-link"><span class="icon">📊</span> Dashboard</a>
+        <a href="patients.html"  class="sidebar-link"><span class="icon">🧑‍⚕️</span> Patients</a>
+        <a href="doctors.html"   class="sidebar-link"><span class="icon">👨‍⚕️</span> Doctors</a>
+        <a href="appointments.html" class="sidebar-link"><span class="icon">📅</span> Appointments</a>
+      </div>
+      <div class="sidebar-section"><div class="sidebar-section-label">Resources</div>
+        <a href="resources.html" class="sidebar-link"><span class="icon">🛏️</span> Beds & Rooms</a>
+        <a href="equipment.html" class="sidebar-link"><span class="icon">🔧</span> Equipment</a>
+        <a href="admissions.html" class="sidebar-link"><span class="icon">🏥</span> Admissions</a>
+      </div>
+      <div class="sidebar-section"><div class="sidebar-section-label">Finance</div>
+        <a href="billing.html" class="sidebar-link active"><span class="icon">💳</span> Billing</a>
+      </div>
+    </nav>
+    <div class="sidebar-footer">
+      <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;background:rgba(255,255,255,.04)">
+        <div style="width:34px;height:34px;border-radius:8px;background:var(--navy-light);display:flex;align-items:center;justify-content:center;font-size:14px">👤</div>
+        <div style="flex:1;overflow:hidden"><div style="font-size:.82rem;color:var(--white);font-weight:500" id="sb-user">Admin</div>
+        <div style="font-size:.72rem;color:var(--slate)">Super Admin</div></div>
+        <button onclick="Auth.clear(); window.location.href='login.html';" style="background:none;border:none;color:var(--slate);font-size:16px;cursor:pointer">⏻</button>
+      </div>
+    </div>
+  </aside>
+
+  <main class="admin-main">
+    <div class="admin-topbar">
+      <div>
+        <div class="admin-page-title">Billing</div>
+        <div class="admin-page-subtitle">Manage patient bills and payments</div>
+      </div>
+      <select id="filter-status" class="form-control" onchange="loadBills()" style="width:150px"><option value="">All Bills</option><option value="Pending">Pending</option><option value="Partial">Partial</option><option value="Paid">Paid</option></select>
+    </div>
+
+    <div class="admin-content">
+      <div class="card">
+        <div class="card-header"><h4>Bills</h4></div>
+        <div class="table-container">
+          <div class="bill-row header">
+            <div>Bill ID</div><div>Patient</div><div>Amount</div><div>Paid</div><div>Status</div><div>Actions</div>
+          </div>
+          <div id="bills-list"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="../js/app.js"></script>
+<script>
+Auth.requireAdmin();
+let bills = [];
+
+async function loadBills() {
+  try {
+    const status = document.getElementById('filter-status').value;
+    const query = status ? `/billing?status=${status}` : '/billing';
+    bills = await API.get(query);
+    renderBills(bills);
+  } catch (e) {
+    const msg = e.message || 'Failed to load bills';
+    Toast.error(msg);
+    if (/token|No token|Invalid token/i.test(msg)) { Auth.clear(); window.location.href = 'login.html'; }
+  }
+}
+
+function renderBills(list) {
+  const container = document.getElementById('bills-list');
+  if (!list.length) { container.innerHTML = '<div style="padding:40px;text-align:center;color:var(--slate)">No bills found</div>'; return; }
+  
+  const statusColors = { 'Pending': 'bill-badge badge-red', 'Partial': 'bill-badge badge-amber', 'Paid': 'bill-badge badge-emerald' };
+  const user = Auth.getUser();
+  container.innerHTML = list.map(b => {
+    const remaining = (b.Total_Amount || 0) - (b.Amount_Paid || 0);
+    const showPay = user && user.role === 'Patient' && b.Payment_Status !== 'Paid';
+    return `
+      <div class="bill-row">
+        <div><strong>#${b.Bill_ID}</strong></div>
+        <div>${b.Patient_Name}</div>
+        <div>${Fmt.currency(b.Total_Amount)}</div>
+        <div>${Fmt.currency(b.Amount_Paid)}</div>
+        <div><span class="${statusColors[b.Payment_Status] || 'bill-badge badge-slate'}">${b.Payment_Status}</span></div>
+        <div>
+          ${showPay ? `<button class="btn btn-sm btn-primary" onclick="payBill(${b.Bill_ID}, ${remaining})">Pay</button>` : '—'}
+        </div>
+      </div>`;
+  }).join('');
+}
+
+async function payBill(billId, remaining) {
+  const amount = prompt(`Enter payment amount (Remaining: ${Fmt.currency(remaining)}):`, remaining);
+  if (!amount) return;
+  
+  try {
+    await API.patch(`/billing/${billId}/pay`, { amount: parseFloat(amount), payment_method: 'Cash' });
+    Toast.success('Payment recorded');
+    loadBills();
+  } catch (e) { Toast.error(e.message); }
+}
+
+loadBills();
+</script>
+</body>
+</html>

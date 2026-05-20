@@ -1,0 +1,28 @@
+{
+  "name": "hospital-management-backend",
+  "version": "1.0.0",
+  "description": "Smart Resource Hospital Management System - Backend API",
+  "main": "backend/index.js",
+  "scripts": {
+    "setup": "npm run db:init && npm run db:seed",
+    "start": "node backend/index.js",
+    "dev": "nodemon backend/index.js",
+    "db:init": "node scripts/run-schema.js",
+    "db:seed": "node scripts/seed-hms.js"
+  },
+  "dependencies": {
+    "@faker-js/faker": "^10.4.0",
+    "bcrypt": "^6.0.0",
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.6.1",
+    "express": "^4.18.2",
+    "faker": "^6.6.6",
+    "jsonwebtoken": "^9.0.2",
+    "mssql": "^10.0.4",
+    "pdfkit": "^0.17.2"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.2"
+  }
+}

@@ -1,0 +1,326 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Doctor Desk — MediCore</title>
+  <link rel="stylesheet" href="../main.css">
+  <style>
+    .doctor-layout { display:flex; min-height:100vh; }
+    .doc-sidebar { width:240px; background:var(--navy); border-right:1px solid var(--border); padding:16px 0; }
+    .doc-main { flex:1; display:flex; flex-direction:column; }
+    .doc-header { background:var(--card-bg); border-bottom:1px solid var(--border); padding:16px 24px; display:flex; justify-content:space-between; align-items:center; }
+    .doc-content { flex:1; padding:24px; overflow:auto; }
+    .doc-link { display:block; padding:12px 16px; color:var(--slate); text-decoration:none; border-left:3px solid transparent; transition:all .2s; }
+    .doc-link:hover, .doc-link.active { color:var(--emerald); border-left-color:var(--emerald); background:rgba(0,200,150,.08); }
+    .patient-card { background:var(--card-bg); border:1px solid var(--border); border-radius:var(--radius); padding:16px; margin-bottom:12px; }
+    .patient-card-header { display:flex; justify-content:space-between; align-items:start; margin-bottom:12px; }
+    .patient-card-title { font-weight:600; color:var(--white); }
+    .patient-card-id { font-size:.80rem; color:var(--slate); margin-top:2px; }
+    .patient-card-info { display:grid; grid-template-columns:1fr 1fr; gap:12px; font-size:.85rem; }
+    .patient-card-info div { }
+    .patient-card-info label { color:var(--slate); font-size:.75rem; text-transform:uppercase; }
+    .patient-card-info span { display:block; color:var(--white); margin-top:3px; font-weight:500; }
+    .patient-card-actions { margin-top:12px; display:flex; gap:8px; }
+  </style>
+</head>
+<body>
+  <div class="doctor-layout">
+    <!-- SIDEBAR -->
+    <aside class="doc-sidebar">
+      <div style="padding:16px; border-bottom:1px solid var(--border)">
+        <div style="font-weight:600; color:var(--emerald); margin-bottom:4px">🩺 Doctor Desk</div>
+        <div id="doc-name" style="font-size:.75rem; color:var(--slate)">Loading...</div>
+      </div>
+      <nav style="padding:12px 0">
+        <a href="#" onclick="switchTab('mypatients')" class="doc-link active">📋 My Patients</a>
+        <a href="#" onclick="switchTab('appointments')" class="doc-link">📅 My Appointments</a>
+        <a href="#" onclick="switchTab('reports')" class="doc-link">📄 Reports</a>
+        <a href="#" onclick="switchTab('lookup')" class="doc-link">🔎 Patient Lookup</a>
+        <a href="#" onclick="switchTab('availability')" class="doc-link">⏰ Set Availability</a>
+      </nav>
+      <div style="padding:16px 0; border-top:1px solid var(--border); margin-top:auto">
+        <button class="btn btn-ghost" style="width:calc(100% - 32px); margin:0 16px; text-align:left" onclick="doctorLogout()">⏻ Logout</button>
+      </div>
+    </aside>
+
+    <main class="doc-main">
+      <!-- HEADER -->
+      <div class="doc-header">
+        <h2 style="margin:0">Doctor Desk</h2>
+        <button class="btn btn-ghost btn-sm" onclick="loadCurrentTab()">↻ Refresh</button>
+      </div>
+
+      <!-- CONTENT -->
+      <div class="doc-content">
+        <!-- MY PATIENTS TAB -->
+        <div id="tab-mypatients" style="display:none">
+          <h3 style="margin-bottom:16px">📋 Your Current Patients</h3>
+          <div id="patients-list" style="display:grid; grid-template-columns:repeat(auto-fill,minmax(320px,1fr)); gap:16px">
+            <p style="color:var(--slate)">Loading...</p>
+          </div>
+        </div>
+
+        <!-- APPOINTMENTS TAB -->
+        <div id="tab-appointments" style="display:none">
+          <h3 style="margin-bottom:16px">📅 Your Appointments</h3>
+          <div class="table-container">
+            <table>
+              <thead>
+                <tr><th>Patient</th><th>Date</th><th>Time</th><th>Type</th><th>Status</th><th>Action</th></tr>
+              </thead>
+              <tbody id="doc-appt-tbody">
+                <tr><td colspan="6" style="text-align:center;color:var(--slate)">Loading...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- REPORTS TAB -->
+        <div id="tab-reports" style="display:none">
+          <h3 style="margin-bottom:16px">📄 Patient Reports</h3>
+          <p style="color:var(--slate); margin-bottom:16px">Generate and manage patient medical reports</p>
+          <div id="reports-list" style="display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:16px">
+            <p style="color:var(--slate)">Loading...</p>
+          </div>
+        </div>
+
+        <!-- PATIENT LOOKUP TAB -->
+        <div id="tab-lookup" style="display:none">
+          <h3 style="margin-bottom:16px">🔎 Patient Lookup</h3>
+          <div class="card" style="max-width:520px;padding:16px">
+            <div class="form-group">
+              <label>Patient ID</label>
+              <input id="lookup-pid" class="form-control" type="number" placeholder="Enter patient id" />
+            </div>
+            <div style="margin-top:12px; display:flex; gap:8px">
+              <button class="btn btn-primary" onclick="lookupPatientRecord()">Load Record</button>
+            </div>
+          </div>
+          <div id="lookup-result" style="margin-top:16px"></div>
+        </div>
+
+        <!-- AVAILABILITY TAB -->
+        <div id="tab-availability" style="display:none">
+          <h3 style="margin-bottom:16px">⏰ Set Your Availability</h3>
+          <div class="card" style="max-width:500px">
+            <div class="form-group">
+              <label>Day</label>
+              <select id="avail-day" class="form-control">
+                <option>Monday</option>
+                <option>Tuesday</option>
+                <option>Wednesday</option>
+                <option>Thursday</option>
+                <option>Friday</option>
+                <option>Saturday</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Start Time</label>
+              <input id="avail-start" class="form-control" type="time"/>
+            </div>
+            <div class="form-group">
+              <label>End Time</label>
+              <input id="avail-end" class="form-control" type="time"/>
+            </div>
+            <button class="btn btn-primary" onclick="saveAvailability()">Save Availability</button>
+          </div>
+          <div id="avail-list" style="margin-top:24px">
+            <h4>Current Availability</h4>
+            <div id="avail-table" style="margin-top:12px"></div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="../js/app.js"></script>
+  <script>
+    Auth.requireDoctor?.() || (Auth.getUser()?.role !== 'Doctor' && (window.location.href = 'doctor-login.html'));
+    
+    const user = Auth.getUser();
+    document.getElementById('doc-name').textContent = user?.name || 'Doctor';
+
+    function switchTab(tab) {
+      document.querySelectorAll('[id^="tab-"]').forEach(e => e.style.display = 'none');
+      document.getElementById('tab-' + tab).style.display = 'block';
+      document.querySelectorAll('.doc-link').forEach(e => e.classList.remove('active'));
+      event.target.classList.add('active');
+      loadCurrentTab();
+    }
+
+    async function loadCurrentTab() {
+      const active = document.querySelector('.doc-link.active').textContent.trim();
+      if (active.includes('My Patients')) loadMyPatients();
+      else if (active.includes('Appointments')) loadDocAppointments();
+      else if (active.includes('Reports')) loadReports();
+      else if (active.includes('Availability')) loadAvailability();
+    }
+
+    async function loadMyPatients() {
+      try {
+        const patients = await API.get('/doctors/my-patients');
+        const list = document.getElementById('patients-list');
+        list.innerHTML = (patients || []).map(p => `
+          <div class="patient-card">
+            <div class="patient-card-header">
+              <div>
+                <div class="patient-card-title">${p.Patient_Name}</div>
+                <div class="patient-card-id">#${p.Patient_ID}</div>
+              </div>
+              <span class="badge badge-green">${p.Status || 'Admitted'}</span>
+            </div>
+            <div class="patient-card-info">
+              <div>
+                <label>Department</label>
+                <span>${p.Department}</span>
+              </div>
+              <div>
+                <label>Bed</label>
+                <span>Room ${p.Room_Number} / Bed ${p.Bed_Number}</span>
+              </div>
+              <div>
+                <label>Diagnosis</label>
+                <span>${p.Diagnosis}</span>
+              </div>
+              <div>
+                <label>Admitted</label>
+                <span>${Fmt.date(p.Admission_Date)}</span>
+              </div>
+            </div>
+            <div class="patient-card-actions">
+              <button class="btn btn-sm btn-primary" onclick="viewPatientRecord(${p.Patient_ID})">View Record</button>
+              <button class="btn btn-sm btn-ghost" onclick="generatePatientReport(${p.Patient_ID})">📄 Report</button>
+            </div>
+          </div>
+        `).join('') || '<p style="color:var(--slate)">No patients assigned</p>';
+      } catch (e) { Toast.error(e.message); }
+    }
+
+    async function loadDocAppointments() {
+      try {
+        const appts = await API.get('/doctors/my-appointments');
+        const tbody = document.getElementById('doc-appt-tbody');
+        tbody.innerHTML = (appts || []).map(a => `
+          <tr>
+            <td><strong>${a.Patient_Name}</strong><br><span style="font-size:.75rem;color:var(--slate)">#${a.Patient_ID}</span></td>
+            <td>${Fmt.date(a.Appointment_Date)}</td>
+            <td>${Fmt.time(a.Start_Time)}</td>
+            <td><span class="badge badge-blue">${a.Type}</span></td>
+            <td>${Fmt.status(a.Status)}</td>
+            <td>${a.Status === 'Scheduled' ? `<button class="btn btn-sm btn-primary" onclick="completeAppt(${a.Appointment_ID})">Mark Done</button>` : '—'}</td>
+          </tr>
+        `).join('') || '<tr><td colspan="6" style="text-align:center;color:var(--slate);padding:24px">No appointments</td></tr>';
+      } catch (e) { console.error(e); }
+    }
+
+    async function lookupPatientRecord() {
+      const pid = document.getElementById('lookup-pid').value;
+      if (!pid) return Toast.error('Enter a patient ID');
+      try {
+        const profile = await API.get(`/patients/${pid}/profile`);
+        const patient = profile.patient || {};
+        const admission = profile.current_admission;
+        document.getElementById('lookup-result').innerHTML = `
+          <div class="patient-card">
+            <div class="patient-card-title">${patient.Full_Name || 'Patient'}</div>
+            <div class="patient-card-id">#${patient.Patient_ID || pid}</div>
+            <div style="margin-top:12px;font-size:.85rem;color:var(--slate)">
+              <div>Status: ${admission?.Status || 'No active admission'}</div>
+              <div>Department: ${admission?.Department || '—'}</div>
+              <div>Diagnosis: ${admission?.Diagnosis || '—'}</div>
+            </div>
+          </div>`;
+      } catch (e) { Toast.error(e.message); }
+    }
+
+    async function loadReports() {
+      try {
+        const reports = await API.get('/doctors/my-patients');
+        const list = document.getElementById('reports-list');
+        list.innerHTML = (reports || []).map(p => `
+          <div class="patient-card">
+            <div class="patient-card-title">${p.Patient_Name}</div>
+            <div class="patient-card-id">#${p.Patient_ID}</div>
+            <div style="margin-top:12px; font-size:.85rem; color:var(--slate)">Admitted: ${Fmt.date(p.Admission_Date)}</div>
+            <div style="margin-top:12px; display:flex; gap:8px">
+              <button class="btn btn-sm btn-primary" onclick="generatePDF(${p.Patient_ID}, 'report')">📄 Report PDF</button>
+              <button class="btn btn-sm btn-ghost" onclick="printReport(${p.Patient_ID})">🖨️ Print</button>
+            </div>
+          </div>
+        `).join('');
+      } catch (e) { console.error(e); }
+    }
+
+    async function loadAvailability() {
+      try {
+        const avail = await API.get('/doctors/my-availability');
+        const list = document.getElementById('avail-table');
+        list.innerHTML = (avail || []).map(a => `
+          <div style="background:var(--navy-light); padding:12px; border-radius:6px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center">
+            <span><strong>${a.Day_Of_Week}</strong> • ${Fmt.time(a.Start_Time)} - ${Fmt.time(a.End_Time)}</span>
+            <button class="btn btn-sm btn-ghost" onclick="deleteAvailability(${a.Availability_ID})" style="color:var(--red)">✕</button>
+          </div>
+        `).join('') || '<p style="color:var(--slate)">No availability set</p>';
+      } catch (e) { console.error(e); }
+    }
+
+    async function saveAvailability() {
+      const day = document.getElementById('avail-day').value;
+      const start = document.getElementById('avail-start').value;
+      const end = document.getElementById('avail-end').value;
+      if (!day || !start || !end) return Toast.error('Fill all fields');
+      try {
+        await API.post('/doctors/availability', { day, start_time: start, end_time: end });
+        Toast.success('Availability saved');
+        loadAvailability();
+      } catch (e) { Toast.error(e.message); }
+    }
+
+    async function viewPatientRecord(pid) {
+      try {
+        const patient = await API.get(`/patients/${pid}/profile`);
+        // Open in modal or new page
+        window.location.href = `../patient/patient-record.html?id=${pid}`;
+      } catch (e) { Toast.error(e.message); }
+    }
+
+    async function generatePatientReport(pid) { await generatePDF(pid, 'report'); }
+    async function generatePDF(pid, type) {
+      try {
+        const blob = await API.getBlob(`/patients/${pid}/report/pdf?type=${type}`);
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `patient-${pid}-${type}.pdf`;
+        a.click();
+      } catch (e) { Toast.error('PDF generation failed: ' + e.message); }
+    }
+    
+    async function printReport(pid) {
+      window.open(`../patient/patient-record.html?id=${pid}&print=1`, '_blank');
+    }
+
+    async function completeAppt(id) {
+      try {
+        await API.patch(`/appointments/${id}/status`, { status: 'Completed' });
+        Toast.success('Appointment completed');
+        loadDocAppointments();
+      } catch (e) { Toast.error(e.message); }
+    }
+
+    async function deleteAvailability(id) {
+      if (!confirm('Delete this time slot?')) return;
+      try {
+        await API.delete(`/doctors/availability/${id}`);
+        Toast.success('Availability removed');
+        loadAvailability();
+      } catch (e) { Toast.error(e.message); }
+    }
+
+    function doctorLogout() { Auth.clear(); window.location.href = 'doctor-login.html'; }
+
+    // Load first tab
+    setTimeout(() => { document.querySelector('.doc-link').click(); }, 100);
+  </script>
+</body>
+</html>

@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>About — MediCore HMS</title>
+  <link rel="stylesheet" href="./main.css">
+  <style>
+    .about-hero {
+      padding: 140px 0 80px;
+      background:
+        radial-gradient(ellipse 50% 60% at 80% 20%, rgba(0, 200, 150, 0.12) 0%, transparent 65%),
+        linear-gradient(180deg, var(--navy-mid) 0%, var(--navy) 100%);
+      border-bottom: 1px solid var(--border);
+    }
+    .about-hero-inner {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(280px, 0.85fr);
+      gap: 32px;
+      align-items: center;
+    }
+    .about-hero-copy p {
+      max-width: 58ch;
+      margin-top: 18px;
+    }
+    .about-points {
+      display: grid;
+      gap: 14px;
+      margin-top: 28px;
+    }
+    .about-point {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      padding: 16px 18px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+    .about-point .icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0, 200, 150, 0.12);
+      color: var(--emerald);
+      flex-shrink: 0;
+    }
+    .about-point h3 {
+      font-size: 1rem;
+      margin-bottom: 4px;
+    }
+    .about-visual {
+      display: grid;
+      gap: 16px;
+    }
+    .about-visual .metric {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 18px 20px;
+      border-radius: var(--radius);
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-sm);
+    }
+    .metric strong {
+      font-family: var(--font-display);
+      color: var(--white);
+      font-size: 1.2rem;
+    }
+    .metric span {
+      color: var(--slate);
+      font-size: 0.85rem;
+    }
+    .timeline {
+      display: grid;
+      gap: 18px;
+    }
+    .timeline-item {
+      display: grid;
+      grid-template-columns: 72px minmax(0, 1fr);
+      gap: 18px;
+      align-items: start;
+      padding: 22px;
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+    .timeline-year {
+      font-family: var(--font-display);
+      font-size: 1.35rem;
+      font-weight: 700;
+      color: var(--emerald);
+    }
+    .values-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 20px;
+    }
+    .value-card {
+      padding: 24px;
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      transition: var(--transition);
+    }
+    .value-card:hover {
+      transform: translateY(-4px);
+      border-color: rgba(0, 200, 150, 0.28);
+    }
+    .value-icon {
+      display: inline-flex;
+      width: 48px;
+      height: 48px;
+      align-items: center;
+      justify-content: center;
+      border-radius: 14px;
+      background: rgba(0, 200, 150, 0.12);
+      color: var(--emerald);
+      font-size: 1.25rem;
+      margin-bottom: 16px;
+    }
+    .about-cta {
+      text-align: center;
+      padding: 80px 0 100px;
+      background: linear-gradient(180deg, var(--navy) 0%, var(--navy-mid) 100%);
+      border-top: 1px solid var(--border);
+    }
+    .about-cta p {
+      max-width: 640px;
+      margin: 16px auto 32px;
+    }
+    @media (max-width: 900px) {
+      .about-hero-inner,
+      .values-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <nav class="navbar">
+    <div class="container nav-inner">
+      <a href="index.html" class="nav-logo">
+        <div class="nav-logo-icon">🏥</div>
+        <span class="nav-logo-text">Medi<span>Core</span></span>
+      </a>
+      <ul class="nav-links">
+        <li><a href="index.html">Home</a></li>
+        <li><a href="about.html" class="active">About</a></li>
+        <li><a href="appointment.html">Appointment</a></li>
+        <li><a href="contact.html">Contact</a></li>
+      </ul>
+      <div class="nav-cta">
+        <a href="patient/patient-portal.html" class="btn btn-ghost btn-sm">Patient Portal</a>
+        <a href="admin/dashboard.html" class="btn btn-primary btn-sm">Admin Panel</a>
+      </div>
+      <button class="nav-hamburger" aria-label="Menu"><span></span><span></span><span></span></button>
+    </div>
+  </nav>
+
+  <section class="about-hero">
+    <div class="container about-hero-inner">
+      <div class="about-hero-copy">
+        <span class="hero-badge"><span class="dot"></span> About MediCore</span>
+        <h1 data-animate>Hospital operations, designed to stay ahead of demand.</h1>
+        <p data-animate>MediCore is a smart hospital management platform built to automate admissions, allocate the right beds and equipment, reduce booking conflicts, and give patients and staff a clearer operational picture.</p>
+        <p data-animate style="margin-top:10px;color:var(--white-dim)">The system combines a clinical front end, an admin dashboard, SQL Server logic, and real-time resource rules so staff can focus on care instead of manual coordination.</p>
+        <div class="hero-actions" style="margin-top:28px">
+          <a href="appointment.html" class="btn btn-primary btn-lg">Book Appointment</a>
+          <a href="contact.html" class="btn btn-outline btn-lg">Contact Support</a>
+        </div>
+        <div class="about-points">
+          <div class="about-point">
+            <div class="icon">✓</div>
+            <div>
+              <h3>Dynamic allocation</h3>
+              <p>Rooms, beds, and ICU equipment are assigned based on availability and admission needs.</p>
+            </div>
+          </div>
+          <div class="about-point">
+            <div class="icon">⚡</div>
+            <div>
+              <h3>Conflict prevention</h3>
+              <p>Database triggers and stored procedures help prevent double bookings and resource clashes.</p>
+            </div>
+          </div>
+          <div class="about-point">
+            <div class="icon">🔒</div>
+            <div>
+              <h3>Patient-first access</h3>
+              <p>A secure patient portal keeps prescriptions, admissions, and billing in one place.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="about-visual">
+        <div class="card">
+          <span class="section-label">System Snapshot</span>
+          <h3>Built for live hospital workflows</h3>
+          <p style="margin-top:10px">MediCore connects admissions, doctors, resources, and billing into one flow so nothing is handled in isolation.</p>
+        </div>
+        <div class="metric"><strong>24/7</strong><span>Availability for emergency intake</span></div>
+        <div class="metric"><strong>Auto</strong><span>Equipment allocation for ICU admissions</span></div>
+        <div class="metric"><strong>1 source</strong><span>Unified view for patients and administrators</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div style="text-align:center;margin-bottom:48px">
+        <span class="section-label">What MediCore Does</span>
+        <h2 class="section-title">A complete hospital website, not just a landing page</h2>
+        <p class="section-desc" style="margin:0 auto">The platform covers the full public journey and the internal hospital workflow, from appointment booking to admission and discharge.</p>
+      </div>
+      <div class="values-grid">
+        <div class="value-card">
+          <div class="value-icon">🏥</div>
+          <h3>Public website</h3>
+          <p>Home, about, appointment, contact, and patient portal pages give the hospital a complete public presence.</p>
+        </div>
+        <div class="value-card">
+          <div class="value-icon">🧑‍⚕️</div>
+          <h3>Clinical workflows</h3>
+          <p>Doctors, admissions, prescriptions, billing, and discharge logic are connected to the database layer.</p>
+        </div>
+        <div class="value-card">
+          <div class="value-icon">📊</div>
+          <h3>Operational visibility</h3>
+          <p>Admins can monitor beds, rooms, equipment, and occupancy so they can act before bottlenecks happen.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section features-section">
+    <div class="container">
+      <div style="text-align:center;margin-bottom:48px">
+        <span class="section-label">Our Story</span>
+        <h2 class="section-title">Designed to solve real hospital bottlenecks</h2>
+      </div>
+      <div class="timeline">
+        <div class="timeline-item">
+          <div>
+            <div class="timeline-year">01</div>
+          </div>
+          <div>
+            <h3>Admission becomes structured</h3>
+            <p>Instead of manual room assignment, the system uses business rules to determine the right placement and available equipment.</p>
+          </div>
+        </div>
+        <div class="timeline-item">
+          <div>
+            <div class="timeline-year">02</div>
+          </div>
+          <div>
+            <h3>Resources stay in sync</h3>
+            <p>Bed occupancy, ICU equipment, and room status update as admissions and discharges happen.</p>
+          </div>
+        </div>
+        <div class="timeline-item">
+          <div>
+            <div class="timeline-year">03</div>
+          </div>
+          <div>
+            <h3>Patients stay informed</h3>
+            <p>The portal gives patients a direct view of prescriptions, history, admission status, and billing without requiring staff to manually repeat updates.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="about-cta">
+    <div class="container">
+      <span class="section-label">Ready to use</span>
+      <h2>Move from a brochure site to a working hospital system</h2>
+      <p>MediCore is meant to feel like a real operational website: it informs visitors, supports patients, and gives administrators control over day-to-day hospital operations.</p>
+      <div class="hero-actions" style="justify-content:center">
+        <a href="appointment.html" class="btn btn-primary btn-lg">Start an Appointment</a>
+        <a href="patient/patient-portal.html" class="btn btn-outline btn-lg">Open Patient Portal</a>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <a href="index.html" class="nav-logo">
+            <div class="nav-logo-icon">🏥</div>
+            <span class="nav-logo-text">Medi<span>Core</span></span>
+          </a>
+          <p>Smart hospital management with dynamic resource allocation, patient portal access, and admin control.</p>
+        </div>
+        <div class="footer-links">
+          <h5>Explore</h5>
+          <ul>
+            <li><a href="index.html">Home</a></li>
+            <li><a href="about.html">About</a></li>
+            <li><a href="appointment.html">Appointment</a></li>
+          </ul>
+        </div>
+        <div class="footer-links">
+          <h5>Support</h5>
+          <ul>
+            <li><a href="contact.html">Contact</a></li>
+            <li><a href="patient/patient-portal.html">Patient Portal</a></li>
+            <li><a href="admin/login.html">Admin Login</a></li>
+          </ul>
+        </div>
+        <div class="footer-links">
+          <h5>Platform</h5>
+          <ul>
+            <li><a href="index.html">Overview</a></li>
+            <li><a href="about.html">Mission</a></li>
+            <li><a href="appointment.html">Booking</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>© 2026 MediCore HMS</span>
+        <span>Smart resource allocation for modern hospitals</span>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
