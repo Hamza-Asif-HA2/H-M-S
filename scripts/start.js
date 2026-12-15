@@ -9,10 +9,6 @@ const path = require('path');
 const root = path.join(__dirname, '..');
 const pidFile = path.join(root, '.server.pid');
 const logFile = path.join(root, 'server.log');
-require('dotenv').config({ path: path.join(root, '.env') });
-const port = process.env.PORT || 3001;
-const url = `http://localhost:${port}`;
-
 function fail(msg) { console.error('\n' + msg + '\n'); process.exit(1); }
 
 // 1. Node version (node:sqlite needs 22.13+)
@@ -27,6 +23,11 @@ if (!fs.existsSync(path.join(root, 'node_modules', 'express'))) {
   const r = spawnSync('npm', ['install'], { cwd: root, stdio: 'inherit', shell: true });
   if (r.status !== 0) fail('npm install failed. Check your internet connection and try again.');
 }
+
+// Loaded only after the install above, so a fresh computer does not need it beforehand
+require('dotenv').config({ path: path.join(root, '.env') });
+const port = process.env.PORT || 3001;
+const url = `http://localhost:${port}`;
 
 const ping = () => new Promise((resolve) => {
   http.get(`${url}/api/health`, (res) => { res.resume(); resolve(res.statusCode === 200); }).on('error', () => resolve(false));
