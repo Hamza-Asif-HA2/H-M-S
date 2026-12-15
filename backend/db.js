@@ -59,11 +59,17 @@ function bind(text, params) {
   return out;
 }
 
+// Older Node 22 releases have no StatementSync.columns(), so fall back to reading the SQL text.
+const RETURNS_ROWS = /^\s*(select|with|pragma|values)\b|\breturning\b/i;
+function returnsRows(stmt, text) {
+  return typeof stmt.columns === 'function' ? stmt.columns().length > 0 : RETURNS_ROWS.test(text);
+}
+
 function run(conn, text, params = {}) {
   const stmt = conn.prepare(text);
   const args = bind(text, params);
   try {
-    if (stmt.columns().length > 0) {
+    if (returnsRows(stmt, text)) {
       const recordset = stmt.all(args).map((r) => ({ ...r }));
       return { recordset, recordsets: [recordset], rowsAffected: [recordset.length] };
     }
