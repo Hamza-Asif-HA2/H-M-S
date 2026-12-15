@@ -14,17 +14,17 @@
 <div class="page-head"><div><h1>Doctors</h1><p>Staff who can see patients, write prescriptions and take bookings.</p></div>
   <button class="btn" id="new-btn" hidden>Add doctor</button></div>
 
-<div class="card"><div class="toolbar"><input class="input search" id="q" type="search" placeholder="Search by name or specialization" aria-label="Search doctors"><select class="select" id="f-dept" aria-label="Department"><option value="">All departments</option></select></div>
-<div class="table-wrap"><table class="data"><thead><tr><th>Doctor</th><th>Department</th><th>Contact</th><th>Availability</th><th></th></tr></thead><tbody id="body"></tbody></table></div></div><div class="overlay" id="m-doc"><form class="modal wide" id="f-m-doc" novalidate>
+<div class="card"><form class="toolbar" role="search" aria-label="Filter doctors"><input class="input search" id="q" type="search" placeholder="Search by name or specialization" aria-label="Search doctors"><select class="select" id="f-dept" aria-label="Department"><option value="">All departments</option></select></form>
+<div class="table-wrap"><table class="data"><thead><tr><th>Doctor</th><th>Department</th><th>Contact</th><th>Availability</th><th></th></tr></thead><tbody id="body"></tbody></table></div></div><div class="overlay" id="m-doc"><form class="modal wide" id="f-m-doc" novalidate aria-labelledby="m-doc-title">
   <div class="modal-head"><h3 id="m-doc-title">Add doctor</h3><button type="button" class="btn btn-ghost btn-sm" onclick="Modal.close('m-doc')" aria-label="Close">×</button></div>
-  <div class="modal-body stack"><div id="m-doc-error" class="form-error hidden" role="alert"></div><div class="form-grid">
-  <div class="field full"><label for="d-name">Full name</label><input class="input" id="d-name" name="full_name" maxlength="150" placeholder="Dr. Firstname Lastname"></div>
-  <div class="field"><label for="d-spec">Specialization</label><input class="input" id="d-spec" name="specialization" maxlength="100"></div>
-  <div class="field"><label for="d-dept">Department</label><select class="select" id="d-dept" name="department_id"></select></div>
-  <div class="field"><label for="d-phone">Phone</label><input class="input" id="d-phone" name="phone" type="tel"></div>
-  <div class="field"><label for="d-email">Email (used to sign in)</label><input class="input" id="d-email" name="email" type="email"></div>
-  <div class="field"><label for="d-lic">Licence number</label><input class="input" id="d-lic" name="license_number" maxlength="50"></div>
-  <div class="field"><label for="d-pass">Password</label><input class="input" id="d-pass" name="password" type="password" autocomplete="new-password" placeholder="At least 8 characters"><span class="hint" id="d-pass-hint">Needed so the doctor can sign in.</span></div>
+  <div class="modal-body stack"><div id="m-doc-error" class="form-error hidden" role="alert"></div><p class="req-note">Fields marked <b>*</b> are required.</p><div class="form-grid">
+  <div class="field full"><label for="d-name">Full name</label><input class="input" id="d-name" name="full_name" maxlength="150" minlength="2" required placeholder="Dr. Firstname Lastname"></div>
+  <div class="field"><label for="d-spec">Specialization</label><input class="input" id="d-spec" name="specialization" maxlength="100" minlength="2" required placeholder="e.g. Cardiologist"></div>
+  <div class="field"><label for="d-dept">Department</label><select class="select" id="d-dept" name="department_id" required data-msg="Choose a department"></select></div>
+  <div class="field"><label for="d-phone">Phone</label><input class="input" id="d-phone" name="phone" type="tel" inputmode="tel" pattern="[\d\s\+\(\)\-]{7,20}" maxlength="20" title="Digits, spaces, + ( ) and - only" placeholder="0300-1234567"></div>
+  <div class="field"><label for="d-email">Email (used to sign in)</label><input class="input" id="d-email" name="email" type="email" maxlength="150" required autocomplete="off" placeholder="name@hospital.com"></div>
+  <div class="field"><label for="d-lic">Licence number</label><input class="input" id="d-lic" name="license_number" maxlength="50" required placeholder="e.g. LIC-009"></div>
+  <div class="field"><label for="d-pass">Password</label><input class="input" id="d-pass" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="100" placeholder="At least 8 characters"><span class="hint" id="d-pass-hint">Needed so the doctor can sign in.</span></div>
 </div></div>
   <div class="modal-foot"><button type="button" class="btn btn-secondary" onclick="Modal.close('m-doc')">Cancel</button><button class="btn" id="save-doc" type="submit">Save</button></div>
 </form></div>
@@ -56,8 +56,9 @@
   $('#q').addEventListener('input', render); $('#f-dept').addEventListener('change', render);
   function openForm(r) {
     editId = r ? r.Doctor_ID : null; $('#m-doc-title').textContent = r ? 'Edit doctor' : 'Add doctor';
-    const f = $('#f-m-doc'); f.reset(); $('#m-doc-error').classList.add('hidden');
-    $('#d-lic').closest('.field').classList.toggle('hidden', !!r); $('#d-pass').closest('.field').classList.toggle('hidden', !!r);
+    const f = $('#f-m-doc'); f.reset();
+    $('#d-lic').closest('.field').classList.toggle('hidden', !!r); $('#d-lic').required = !r;
+    $('#d-pass').required = !r; $('#d-pass-hint').textContent = r ? 'Leave empty to keep the current password.' : 'Needed so the doctor can sign in.';
     if (r) { f.elements.full_name.value = r.Full_Name; f.elements.specialization.value = r.Specialization; f.elements.department_id.value = r.Department_ID; f.elements.phone.value = r.Phone || ''; f.elements.email.value = r.Email || ''; }
     Modal.open('m-doc');
   }
@@ -71,12 +72,12 @@
     } catch (ex) { Toast.error(ex.message); }
   });
   $('#f-m-doc').addEventListener('submit', async (e) => {
-    e.preventDefault(); const err = $('#m-doc-error'); err.classList.add('hidden');
+    e.preventDefault();
     const v = formValues(e.target); v.department_id = Number(v.department_id);
-    if (editId) { delete v.password; delete v.license_number; v.is_available = rows.find((x) => x.Doctor_ID === editId).Is_Available ? 1 : 0; }
+    if (editId) { if (!v.password) delete v.password; delete v.license_number; v.is_available = rows.find((x) => x.Doctor_ID === editId).Is_Available ? 1 : 0; }
     else if (!v.password) delete v.password;
     try { await withBusy($('#save-doc'), async () => { if (editId) await API.put('/doctors/' + editId, v); else await API.post('/doctors', v); Toast.success('Doctor saved'); Modal.close('m-doc'); load(); }); }
-    catch (ex) { err.textContent = ex.message; err.classList.remove('hidden'); }
+    catch (ex) { Form.fail(e.target, ex); }
   });
 
 </script>

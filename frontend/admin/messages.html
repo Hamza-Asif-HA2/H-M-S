@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Messages</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap">
+  <link rel="stylesheet" href="/main.css">
+</head>
+<body data-shell="staff" data-active="messages">
+<main class="main" id="main">
+<div class="page-head"><div><h1>Messages</h1><p>Messages sent through the contact form on the website.</p></div></div>
+
+<div class="card">
+  <form class="toolbar" role="search" aria-label="Filter messages">
+    <div class="chips" id="status-chips" role="group" aria-label="Message status"></div>
+    <input class="input search" id="q" type="search" placeholder="Search name, email or subject" aria-label="Search messages">
+    <span class="muted small" id="count" aria-live="polite"></span>
+  </form>
+  <div class="table-wrap"><table class="data"><thead><tr><th>From</th><th>Subject</th><th>Received</th><th>Status</th><th></th></tr></thead><tbody id="body"></tbody></table></div>
+</div>
+
+<div class="overlay drawer" id="m-msg"><form class="modal" id="f-msg" novalidate aria-labelledby="msg-title">
+  <div class="modal-head"><h3 id="msg-title">Message</h3><button type="button" class="btn btn-ghost btn-sm" onclick="Modal.close('m-msg')" aria-label="Close">×</button></div>
+  <div class="modal-body stack">
+    <div class="form-error hidden" role="alert"></div>
+    <dl class="kv" id="msg-meta"></dl>
+    <div class="card card-pad" id="msg-text" style="white-space:pre-wrap"></div>
+    <div class="field"><label for="msg-status">Status</label>
+      <select class="select" id="msg-status" name="status" required><option>New</option><option>Read</option><option>Replied</option><option>Archived</option></select>
+      <span class="hint">Mark it Replied after you have answered by email or phone.</span></div>
+  </div>
+  <div class="modal-foot"><a class="btn btn-secondary" id="msg-reply" href="#">Reply by email</a><button type="button" class="btn btn-secondary" onclick="Modal.close('m-msg')">Close</button><button class="btn" id="msg-save" type="submit">Save status</button></div>
+</form></div>
+</main>
+<script src="/js/app.js"></script>
+<script src="/js/layout.js"></script>
+<script>
+  const me = window.currentUser;
+  const STATUSES = ['All', 'New', 'Read', 'Replied', 'Archived'];
+  let rows = [], status = '', current = null;
+  if (me) { chips(); load(); }
+  function chips() { setHTML('#status-chips', STATUSES.map((t) => html`<button type="button" class="chip ${(t === 'All' && !status) || t === status ? 'active' : ''}" data-s="${t === 'All' ? '' : t}">${t}</button>`)); }
+  $('#status-chips').addEventListener('click', (e) => { const b = e.target.closest('.chip'); if (!b) return; status = b.dataset.s; chips(); render(); });
+  $('#q').addEventListener('input', render);
+  async function load() { try { rows = await API.get('/contact'); render(); } catch (e) { Toast.error(e.message); } }
+  function render() {
+    const q = $('#q').value.trim().toLowerCase();
+    const list = rows.filter((m) => (!status || m.Status === status) && (!q || `${m.Name} ${m.Email} ${m.Subject}`.toLowerCase().includes(q)));
+    $('#count').textContent = `${list.length} of ${rows.length}`;
+    setHTML('#body', list.length ? list.map((m) => html`<tr>
+      <td><div class="cell-main">${m.Name}</div><div class="cell-sub">${m.Email}</div></td>
+      <td><div class="cell-main" style="${m.Status === 'New' ? 'font-weight:700' : ''}">${m.Subject}</div><div class="cell-sub">${String(m.Message).slice(0, 70)}${m.Message.length > 70 ? '…' : ''}</div></td>
+      <td>${Fmt.dateTime(m.Created_At)}</td><td>${Fmt.badge(m.Status)}</td>
+      <td><div class="actions"><button class="btn btn-sm btn-secondary" data-open="${m.Message_ID}">Open</button></div></td></tr>`)
+      : html`<tr><td colspan="5">${emptyState('No messages', 'Messages sent from the contact page appear here.')}</td></tr>`);
+  }
+  $('#body').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-open]'); if (!b) return;
+    current = rows.find((m) => m.Message_ID === Number(b.dataset.open));
+    $('#msg-title').textContent = current.Subject;
+    setHTML('#msg-meta', html`<dt>From</dt><dd>${current.Name}</dd><dt>Email</dt><dd>${current.Email}</dd><dt>Phone</dt><dd>${current.Phone || '—'}</dd><dt>Received</dt><dd>${Fmt.dateTime(current.Created_At)}</dd>`);
+    $('#msg-text').textContent = current.Message;
+    $('#msg-reply').href = `mailto:${current.Email}?subject=${encodeURIComponent('Re: ' + current.Subject)}`;
+    $('#f-msg').reset(); $('#msg-status').value = current.Status === 'New' ? 'Read' : current.Status;
+    Modal.open('m-msg');
+    if (current.Status === 'New') { try { await API.patch(`/contact/${current.Message_ID}/status`, { status: 'Read' }); current.Status = 'Read'; render(); } catch { /* the form can still save */ } }
+  });
+  $('#f-msg').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      await withBusy($('#msg-save'), async () => {
+        await API.patch(`/contact/${current.Message_ID}/status`, { status: $('#msg-status').value });
+        Toast.success('Status saved'); Modal.close('m-msg'); load();
+      });
+    } catch (ex) { Form.fail(e.target, ex); }
+  });
+</script>
+</body>
+</html>

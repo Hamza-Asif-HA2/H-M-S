@@ -47,6 +47,8 @@ const ICONS = {
   file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
   heart: '<path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/>',
   shield: '<path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6z"/><path d="m9 12 2 2 4-4"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m3.5 7 8.5 6 8.5-6"/>',
+  user: '<circle cx="12" cy="8" r="3.8"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>',
   download: '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>',
@@ -138,7 +140,12 @@ const API = {
       Auth.clear();
       if (user) location.replace(Auth.loginUrl(Auth.group(user.role)));
     }
-    if (!res.ok) throw new Error((data && data.error) || 'Request failed');
+    if (!res.ok) {
+      const err = new Error((data && data.error) || 'Request failed');
+      err.status = res.status;
+      err.fields = (data && data.fields) || null; // per-field messages from the server
+      throw err;
+    }
     return data;
   },
   get: (ep) => API.request('GET', ep),
@@ -259,6 +266,8 @@ const BADGES = {
   // appointments / admissions / prescriptions
   Scheduled: 'info', Confirmed: 'accent', Completed: 'ok', Cancelled: 'bad', 'No-Show': 'warn',
   Admitted: 'info', Discharged: '', Transferred: 'warn', Deceased: 'bad', Active: 'ok',
+  // contact messages
+  New: 'warn', Read: 'info', Replied: 'ok', Archived: '',
   // resources
   Available: 'ok', Occupied: 'bad', Maintenance: 'warn', Reserved: 'info', 'In-Use': 'info', Retired: '',
   // billing types
@@ -289,6 +298,201 @@ const Fmt = {
   initials(name) { return String(name || '?').replace(/^(Dr\.?|Mr\.?|Mrs\.?|Ms\.?)\s+/i, '').split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase(); },
   today() { return new Date().toISOString().slice(0, 10); },
 };
+
+// ===== FORMS =====
+// Every <form> on every page is enhanced automatically:
+//  - native HTML5 attributes (required, minlength, pattern, min/max, type) drive the validation
+//  - errors appear next to each field (aria-invalid + aria-describedby), the first bad field gets focus
+//  - fields validate when you leave them and clear as soon as they are fixed
+//  - required fields get an asterisk, textareas get a character counter, passwords a show/hide button
+//  - error messages sent by the server (`fields`) are placed on the matching inputs: Form.fail(form, err)
+// Extra attributes understood: data-match="#otherId" (must equal), data-after="#otherId" (must be later),
+// data-digits (digits only), data-msg (custom message), data-counter.
+const Form = (() => {
+  const CONTROL = 'input:not([type=hidden]):not([type=submit]):not([type=button]):not([type=search]), select, textarea';
+  let uid = 0;
+
+  const isHidden = (el) => !!el.closest('.hidden, [hidden]');
+  const fieldOf = (el) => el.closest('.field') || el.parentElement;
+  function labelText(el) {
+    const l = (el.id && document.querySelector(`label[for="${CSS.escape(el.id)}"]`)) || fieldOf(el).querySelector('label');
+    return l ? l.textContent.replace(/\*/g, '').trim() : (el.getAttribute('aria-label') || el.name || 'This field');
+  }
+  function errorBox(el) {
+    const field = fieldOf(el);
+    let box = field.querySelector(':scope > .field-error');
+    if (!box) {
+      box = document.createElement('div');
+      box.className = 'field-error';
+      box.id = `${el.id || el.name || 'f'}-err-${++uid}`;
+      box.hidden = true;
+      field.appendChild(box);
+    }
+    return box;
+  }
+  function message(el) {
+    const v = el.validity;
+    if (v.valid) return '';
+    if (el.dataset.msg && !v.customError) return el.dataset.msg;
+    const name = labelText(el);
+    if (v.customError) return el.validationMessage;
+    if (v.valueMissing) return el.tagName === 'SELECT' ? `Choose ${name.toLowerCase()}` : `${name} is required`;
+    if (v.typeMismatch) return el.type === 'email' ? 'Enter a valid email address' : 'Enter a valid value';
+    if (v.tooShort) return `Use at least ${el.minLength} characters (now ${el.value.length})`;
+    if (v.tooLong) return `Use at most ${el.maxLength} characters`;
+    if (v.patternMismatch) return el.title || 'Check the format of this value';
+    if (v.rangeUnderflow) return el.type === 'date' ? `Date cannot be before ${Fmt.date(el.min)}` : `Must be at least ${el.min}`;
+    if (v.rangeOverflow) return el.type === 'date' ? `Date cannot be after ${Fmt.date(el.max)}` : `Must be at most ${el.max}`;
+    if (v.stepMismatch || v.badInput) return 'Enter a valid number';
+    return el.validationMessage;
+  }
+  function setError(el, msg) {
+    const box = errorBox(el);
+    const field = fieldOf(el);
+    const ids = new Set((el.getAttribute('aria-describedby') || '').split(' ').filter(Boolean));
+    if (msg) {
+      box.textContent = msg; box.hidden = false;
+      el.setAttribute('aria-invalid', 'true');
+      ids.add(box.id); field.classList.add('has-error');
+    } else {
+      box.textContent = ''; box.hidden = true;
+      el.removeAttribute('aria-invalid');
+      ids.delete(box.id); field.classList.remove('has-error');
+    }
+    if (ids.size) el.setAttribute('aria-describedby', [...ids].join(' ')); else el.removeAttribute('aria-describedby');
+  }
+  // Cross-field rules that HTML5 can't express
+  function custom(el) {
+    el.setCustomValidity('');
+    if (!el.value) return;
+    if (el.dataset.match) {
+      const other = document.querySelector(el.dataset.match);
+      if (other && other.value !== el.value) el.setCustomValidity(el.dataset.matchMsg || 'The values do not match');
+    }
+    if (el.dataset.after) {
+      const other = document.querySelector(el.dataset.after);
+      if (other && other.value && el.value <= other.value) el.setCustomValidity(el.dataset.afterMsg || 'Must be later than the start');
+    }
+  }
+  function check(el) {
+    if (el.disabled || isHidden(el)) { setError(el, ''); return ''; }
+    custom(el);
+    const msg = message(el);
+    setError(el, msg);
+    return msg;
+  }
+  function validate(form) {
+    const bad = [];
+    $$(CONTROL, form).forEach((el) => { if (check(el)) bad.push(el); });
+    return bad;
+  }
+  function summaryBox(form) {
+    let box = form.querySelector('.form-error');
+    if (!box) {
+      box = document.createElement('div');
+      box.className = 'form-error hidden';
+      box.setAttribute('role', 'alert');
+      (form.querySelector('.modal-body, .drawer-body') || form).prepend(box);
+    }
+    return box;
+  }
+  function summary(form, msg) {
+    const box = summaryBox(form);
+    box.setAttribute('role', 'alert');
+    box.textContent = msg || '';
+    box.classList.toggle('hidden', !msg);
+  }
+  // Show an API error: messages next to their inputs, plus a summary on top
+  function fail(form, err) {
+    form = typeof form === 'string' ? $(form) : form;
+    const fields = (err && err.fields) || {};
+    let first = null;
+    const unplaced = [];
+    for (const [name, msg] of Object.entries(fields)) {
+      const el = form.elements[name] || form.querySelector(`#${CSS.escape(name)}`);
+      if (el && el.tagName && el.matches(CONTROL)) { setError(el, msg); first = first || el; } else unplaced.push(msg);
+    }
+    const hasFields = Object.keys(fields).length > 0;
+    summary(form, hasFields && !unplaced.length ? 'Please correct the highlighted fields.' : ((err && err.message) || 'Something went wrong'));
+    if (first) first.focus();
+    return err;
+  }
+  function clear(form) {
+    form = typeof form === 'string' ? $(form) : form;
+    $$(CONTROL, form).forEach((el) => { el.setCustomValidity(''); setError(el, ''); });
+    summary(form, '');
+  }
+  function enhance(root = document) {
+    $$('form', root).forEach((f) => {
+      f.noValidate = true;
+      if (!f.hasAttribute('autocomplete') && f.getAttribute('role') !== 'search') f.setAttribute('autocomplete', 'on');
+    });
+    $$(CONTROL, root).forEach((el) => {
+      if (el.dataset.enhanced) return;
+      el.dataset.enhanced = '1';
+      const field = fieldOf(el);
+      if (el.required) { field.classList.add('is-required'); el.setAttribute('aria-required', 'true'); }
+      if (el.tagName === 'TEXTAREA' && el.maxLength > 0 || el.hasAttribute('data-counter')) {
+        const c = document.createElement('div'); c.className = 'counter'; c.setAttribute('aria-hidden', 'true');
+        const upd = () => { c.textContent = `${el.value.length} / ${el.maxLength}`; c.classList.toggle('near', el.value.length > el.maxLength * 0.9); };
+        el.addEventListener('input', upd); el.form && el.form.addEventListener('reset', () => setTimeout(upd));
+        field.appendChild(c); upd();
+      }
+      if (el.type === 'password') {
+        const wrap = document.createElement('div'); wrap.className = 'input-wrap';
+        el.parentNode.insertBefore(wrap, el); wrap.appendChild(el);
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'pw-toggle'; b.textContent = 'Show'; b.setAttribute('aria-pressed', 'false');
+        b.setAttribute('aria-label', 'Show password');
+        b.addEventListener('click', () => {
+          const show = el.type === 'password';
+          el.type = show ? 'text' : 'password'; b.textContent = show ? 'Hide' : 'Show';
+          b.setAttribute('aria-pressed', String(show)); b.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+        });
+        wrap.appendChild(b);
+      }
+    });
+  }
+
+  // Delegated listeners work for forms added later (modals, drawers) as well
+  document.addEventListener('submit', (e) => {
+    const form = e.target;
+    if (!(form instanceof HTMLFormElement)) return;
+    if (form.getAttribute('role') === 'search') { e.preventDefault(); return; }
+    form.noValidate = true;
+    const bad = validate(form);
+    if (bad.length) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      summary(form, `Please fix ${bad.length === 1 ? 'the highlighted field' : bad.length + ' highlighted fields'} and try again.`);
+      bad[0].focus();
+    } else summary(form, '');
+  }, true);
+  document.addEventListener('focusout', (e) => {
+    const el = e.target;
+    if (el.matches && el.matches(CONTROL) && el.form && !el.form.matches('[role=search]')) {
+      if (el.value === '' && !el.required) { setError(el, ''); return; }
+      check(el);
+    }
+  });
+  const relive = (e) => {
+    const el = e.target;
+    if (!el.matches || !el.matches(CONTROL)) return;
+    if (el.hasAttribute('data-digits')) { const d = el.value.replace(/\D/g, ''); if (d !== el.value) el.value = d; }
+    if (fieldOf(el).classList.contains('has-error')) check(el);
+    // changing a field a "match"/"after" rule depends on re-checks that dependent field
+    if (el.id) $$(`[data-match="#${CSS.escape(el.id)}"], [data-after="#${CSS.escape(el.id)}"]`).forEach((d) => { if (d.value) check(d); });
+  };
+  document.addEventListener('input', relive);
+  document.addEventListener('change', relive);
+  document.addEventListener('reset', (e) => { if (e.target instanceof HTMLFormElement) setTimeout(() => clear(e.target)); });
+
+  let queued = false;
+  const again = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; enhance(); }); };
+  const start = () => { enhance(); new MutationObserver(again).observe(document.body, { childList: true, subtree: true }); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+
+  return { validate, check, fail, clear, summary, enhance };
+})();
 
 // ===== SMALL HELPERS =====
 function formValues(form) {

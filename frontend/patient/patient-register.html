@@ -18,17 +18,21 @@
   </aside>
   <main class="auth-main" id="main"><div class="auth-card">
   <div><h1 style="font-size:1.7rem">Create your account</h1><p class="muted" style="margin-top:6px">We use these details for your hospital record.</p></div>
-  <form id="reg-form" class="stack" novalidate>
+  <form id="reg-form" class="stack" novalidate aria-label="Patient registration">
     <div id="reg-error" class="form-error hidden" role="alert"></div>
-    <div class="form-grid">
-      <div class="field full"><label for="name">Full name</label><input class="input" id="name" name="name" autocomplete="name" required maxlength="150"></div>
-      <div class="field"><label for="dob">Date of birth</label><input class="input" id="dob" name="date_of_birth" type="date" required></div>
+    <p class="req-note">Fields marked <b>*</b> are required.</p>
+    <fieldset class="fieldset"><legend>About you</legend><div class="form-grid">
+      <div class="field full"><label for="name">Full name</label><input class="input" id="name" name="name" autocomplete="name" required minlength="2" maxlength="150" placeholder="As on your ID card"></div>
+      <div class="field"><label for="dob">Date of birth</label><input class="input" id="dob" name="date_of_birth" type="date" autocomplete="bday" required min="1900-01-01" data-msg="Enter your date of birth (it cannot be in the future)"></div>
       <div class="field"><label for="gender">Gender</label><select class="select" id="gender" name="gender" required><option value="">Select</option><option>Male</option><option>Female</option><option>Other</option></select></div>
-      <div class="field"><label for="phone">Phone</label><input class="input" id="phone" name="phone" type="tel" autocomplete="tel" required></div>
+      <div class="field"><label for="phone">Phone</label><input class="input" id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" required minlength="7" maxlength="20" pattern="[\d\s\+\(\)\-]{7,20}" title="Digits, spaces, + ( ) and - only" placeholder="0300-1234567"></div>
       <div class="field"><label for="blood">Blood group</label><select class="select" id="blood" name="blood_type"><option value="">Not sure</option><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>AB+</option><option>AB-</option><option>O+</option><option>O-</option></select></div>
-      <div class="field full"><label for="email">Email (optional)</label><input class="input" id="email" name="email" type="email" autocomplete="email"></div>
-      <div class="field full"><label for="pin">Choose a 6 digit PIN</label><input class="input" id="pin" name="pin" type="password" inputmode="numeric" maxlength="6" pattern="\d{6}" required autocomplete="new-password"><span class="hint">Digits only. You need it to sign in.</span></div>
-    </div>
+      <div class="field full"><label for="email">Email (optional)</label><input class="input" id="email" name="email" type="email" autocomplete="email" maxlength="150" placeholder="you@example.com"></div></div></fieldset>
+    <fieldset class="fieldset"><legend>Sign-in PIN</legend><div class="form-grid">
+      <div class="field"><label for="pin">Choose a 6 digit PIN</label><input class="input" id="pin" name="pin" type="password" inputmode="numeric" data-digits maxlength="6" minlength="6" pattern="\d{6}" data-msg="The PIN must be exactly 6 digits" required autocomplete="new-password"><span class="hint">Digits only. You need it to sign in.</span></div>
+      <div class="field"><label for="pin2">Confirm PIN</label><input class="input" id="pin2" name="confirm_pin" type="password" inputmode="numeric" data-digits maxlength="6" data-match="#pin" data-match-msg="The PINs do not match" required autocomplete="new-password"></div>
+    </div></fieldset>
+    <div class="field"><label class="check"><input type="checkbox" id="agree" name="agree" required data-msg="Please confirm that your details are correct"> I confirm that the details above are correct.</label></div>
     <button class="btn btn-lg btn-block" id="reg-btn" type="submit">Create account</button>
   </form>
   <div id="reg-done" class="hidden stack">
@@ -44,16 +48,14 @@
   $('#dob').max = Fmt.today();
   $('#reg-form').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const err = $('#reg-error'); err.classList.add('hidden');
-    const v = formValues(e.target);
-    if (!/^\d{6}$/.test(v.pin)) { err.textContent = 'The PIN must be exactly 6 digits.'; err.classList.remove('hidden'); return; }
+    const v = formValues(e.target); delete v.confirm_pin; delete v.agree;
     try {
       await withBusy($('#reg-btn'), async () => {
         const r = await API.post('/patients/register', v);
         $('#new-id').textContent = r.patient_id;
         $('#reg-form').classList.add('hidden'); $('#reg-done').classList.remove('hidden');
       });
-    } catch (ex) { err.textContent = ex.message; err.classList.remove('hidden'); }
+    } catch (ex) { Form.fail(e.target, ex); }
   });
 
 </script>

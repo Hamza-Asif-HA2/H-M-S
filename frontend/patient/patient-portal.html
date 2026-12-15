@@ -18,10 +18,11 @@
   </aside>
   <main class="auth-main" id="main"><div class="auth-card">
   <div><h1 style="font-size:1.7rem">Patient portal</h1><p class="muted" style="margin-top:6px">Sign in with your Patient ID and six digit PIN.</p></div>
-  <form id="login-form" class="stack" novalidate>
+  <form id="login-form" class="stack" novalidate aria-label="Patient sign in">
+    <p class="req-note">Fields marked <b>*</b> are required.</p>
     <div id="login-error" class="form-error hidden" role="alert"></div>
-    <div class="field"><label for="pid">Patient ID</label><input class="input num" id="pid" inputmode="numeric" autocomplete="username" required></div>
-    <div class="field"><label for="pin">PIN</label><input class="input" id="pin" type="password" inputmode="numeric" maxlength="10" autocomplete="current-password" required></div>
+    <div class="field"><label for="pid">Patient ID</label><input class="input num" id="pid" name="patient_id" inputmode="numeric" data-digits pattern="\d{4,9}" title="Your Patient ID is a number, e.g. 1001" data-msg="Enter your Patient ID (numbers only)" autocomplete="username" required maxlength="9" placeholder="e.g. 1001"></div>
+    <div class="field"><label for="pin">PIN</label><input class="input" id="pin" name="pin" type="password" inputmode="numeric" data-digits pattern="\d{4,10}" data-msg="Enter your PIN (digits only)" maxlength="10" autocomplete="current-password" required placeholder="6 digit PIN"></div>
     <button class="btn btn-lg btn-block" id="login-btn" type="submit">Sign in</button>
   </form>
   <div class="auth-links"><a href="/patient/patient-register.html">Create an account</a><a href="/index.html">Back to home</a></div></div></main>
@@ -34,14 +35,13 @@
   const form = $('#login-form');
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const err = $('#login-error'); err.classList.add('hidden');
     try {
       await withBusy($('#login-btn'), async () => {
         const data = await API.post('/auth/patient/login', { patient_id: Number($('#pid').value), pin: $('#pin').value });
         Auth.setSession(data.token, data.user);
         location.href = Auth.safeNext(Auth.homeFor(data.user.role));
       });
-    } catch (ex) { err.textContent = ex.message; err.classList.remove('hidden'); }
+    } catch (ex) { Form.fail(form, ex); }
   });
 
 </script>

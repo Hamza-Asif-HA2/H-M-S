@@ -14,17 +14,17 @@
 <div class="page-head"><div><h1>Equipment</h1><p>Track what is free, in use or in maintenance.</p></div><button class="btn" id="new-btn">Add equipment</button></div>
 
 <div class="grid grid-4" id="tiles"></div>
-<div class="card" style="margin-top:16px"><div class="toolbar"><input class="input search" id="q" type="search" placeholder="Search name, type or serial" aria-label="Search equipment"><select class="select" id="f-status" aria-label="Status"><option value="">All statuses</option><option>Available</option><option>In-Use</option><option>Maintenance</option><option>Retired</option></select></div>
-<div class="table-wrap"><table class="data"><thead><tr><th>Equipment</th><th>Type</th><th>Serial</th><th>Department</th><th>Status</th><th></th></tr></thead><tbody id="body"></tbody></table></div></div><div class="overlay" id="m-eq"><form class="modal wide" id="f-m-eq" novalidate>
+<div class="card" style="margin-top:16px"><form class="toolbar" role="search" aria-label="Filter equipment"><input class="input search" id="q" type="search" placeholder="Search name, type or serial" aria-label="Search equipment"><select class="select" id="f-status" aria-label="Status"><option value="">All statuses</option><option>Available</option><option>In-Use</option><option>Maintenance</option><option>Retired</option></select></form>
+<div class="table-wrap"><table class="data"><thead><tr><th>Equipment</th><th>Type</th><th>Serial</th><th>Department</th><th>Status</th><th></th></tr></thead><tbody id="body"></tbody></table></div></div><div class="overlay" id="m-eq"><form class="modal wide" id="f-m-eq" novalidate aria-labelledby="m-eq-title">
   <div class="modal-head"><h3 id="m-eq-title">Add equipment</h3><button type="button" class="btn btn-ghost btn-sm" onclick="Modal.close('m-eq')" aria-label="Close">×</button></div>
-  <div class="modal-body stack"><div id="m-eq-error" class="form-error hidden" role="alert"></div><div class="form-grid">
-  <div class="field"><label for="e-name">Name</label><input class="input" id="e-name" name="name" maxlength="100"></div>
-  <div class="field"><label for="e-type">Type</label><input class="input" id="e-type" name="equipment_type" maxlength="100" list="e-types" placeholder="Ventilator, ECG Monitor..."><datalist id="e-types"><option>Ventilator</option><option>O2 Concentrator</option><option>ECG Monitor</option><option>Defibrillator</option><option>Infusion Pump</option><option>Ultrasound</option></datalist></div>
-  <div class="field"><label for="e-serial">Serial number</label><input class="input" id="e-serial" name="serial_number" maxlength="100"></div>
+  <div class="modal-body stack"><div id="m-eq-error" class="form-error hidden" role="alert"></div><p class="req-note">Fields marked <b>*</b> are required.</p><div class="form-grid">
+  <div class="field"><label for="e-name">Name</label><input class="input" id="e-name" name="name" maxlength="100" minlength="2" required placeholder="e.g. Ventilator D"></div>
+  <div class="field"><label for="e-type">Type</label><input class="input" id="e-type" name="equipment_type" maxlength="100" minlength="2" required list="e-types" placeholder="Ventilator, ECG Monitor..."><datalist id="e-types"><option>Ventilator</option><option>O2 Concentrator</option><option>ECG Monitor</option><option>Defibrillator</option><option>Infusion Pump</option><option>Ultrasound</option></datalist></div>
+  <div class="field"><label for="e-serial">Serial number</label><input class="input" id="e-serial" name="serial_number" maxlength="100" pattern="[A-Za-z0-9\-_/. ]+" title="Letters, numbers and - _ / . only" placeholder="e.g. VNT-004"></div>
   <div class="field"><label for="e-dept">Department</label><select class="select" id="e-dept" name="department_id"><option value="">None</option></select></div>
-  <div class="field"><label for="e-status">Status</label><select class="select" id="e-status" name="status"><option>Available</option><option>In-Use</option><option>Maintenance</option><option>Retired</option></select></div>
-  <div class="field"><label for="e-date">Purchase date</label><input class="input" id="e-date" name="purchase_date" type="date"></div>
-  <div class="field full"><label for="e-notes">Notes</label><input class="input" id="e-notes" name="notes" maxlength="500"></div>
+  <div class="field"><label for="e-status">Status</label><select class="select" id="e-status" name="status" required><option>Available</option><option>In-Use</option><option>Maintenance</option><option>Retired</option></select></div>
+  <div class="field"><label for="e-date">Purchase date</label><input class="input" id="e-date" name="purchase_date" type="date" min="1990-01-01" data-msg="Enter a purchase date that is not in the future"></div>
+  <div class="field full"><label for="e-notes">Notes</label><textarea class="textarea" id="e-notes" name="notes" maxlength="500" rows="2" placeholder="Optional"></textarea></div>
 </div></div>
   <div class="modal-foot"><button type="button" class="btn btn-secondary" onclick="Modal.close('m-eq')">Cancel</button><button class="btn" id="save-eq" type="submit">Save</button></div>
 </form></div>
@@ -53,7 +53,7 @@
   $('#q').addEventListener('input', render); $('#f-status').addEventListener('change', render);
   function openForm(r) {
     editId = r ? r.Equipment_ID : null; $('#m-eq-title').textContent = r ? 'Edit equipment' : 'Add equipment';
-    const f = $('#f-m-eq'); f.reset(); $('#m-eq-error').classList.add('hidden');
+    const f = $('#f-m-eq'); f.reset(); $('#e-date').max = Fmt.today();
     if (r) { f.elements.name.value = r.Name; f.elements.equipment_type.value = r.Equipment_Type; f.elements.serial_number.value = r.Serial_Number || ''; f.elements.department_id.value = r.Department_ID || ''; f.elements.status.value = r.Status; f.elements.purchase_date.value = r.Purchase_Date ? String(r.Purchase_Date).slice(0, 10) : ''; f.elements.notes.value = r.Notes || ''; }
     Modal.open('m-eq');
   }
@@ -64,10 +64,10 @@
     if (b.dataset.act === 'del' && await confirmDialog('Delete this equipment?', { confirmLabel: 'Delete', danger: true })) { try { await API.delete('/resources/equipment/' + id); Toast.success('Deleted'); load(); } catch (ex) { Toast.error(ex.message); } }
   });
   $('#f-m-eq').addEventListener('submit', async (e) => {
-    e.preventDefault(); const err = $('#m-eq-error'); err.classList.add('hidden');
+    e.preventDefault();
     const v = formValues(e.target); v.department_id = v.department_id ? Number(v.department_id) : null; if (!editId) delete v.status;
     try { await withBusy($('#save-eq'), async () => { if (editId) await API.put('/resources/equipment/' + editId, v); else await API.post('/resources/equipment', v); Toast.success('Equipment saved'); Modal.close('m-eq'); load(); }); }
-    catch (ex) { err.textContent = ex.message; err.classList.remove('hidden'); }
+    catch (ex) { Form.fail(e.target, ex); }
   });
 
 </script>

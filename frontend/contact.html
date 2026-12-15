@@ -25,25 +25,46 @@
           <dt>Visiting hours</dt><dd>Daily, 16:00 to 19:00</dd>
         </dl>
       </div>
-      <form class="card card-pad stack" id="contact-form">
-        <h3>Send a message</h3>
-        <div class="field"><label for="c-name">Your name</label><input class="input" id="c-name" required maxlength="100"></div>
-        <div class="field"><label for="c-subject">Subject</label><input class="input" id="c-subject" required maxlength="120"></div>
-        <div class="field"><label for="c-msg">Message</label><textarea class="textarea" id="c-msg" required maxlength="1500"></textarea></div>
-        <p class="hint">This opens your email app with the message filled in.</p>
-        <button class="btn" type="submit">Prepare email</button>
+      <div>
+      <form class="card card-pad stack" id="contact-form" novalidate aria-label="Contact form">
+        <div><h3>Send us a message</h3><p class="req-note" style="margin-top:4px">Fields marked <b>*</b> are required. We reply within one working day.</p></div>
+        <div class="form-error hidden" role="alert"></div>
+        <div class="form-grid">
+          <div class="field"><label for="c-name">Your name</label><input class="input" id="c-name" name="name" autocomplete="name" required minlength="2" maxlength="100" placeholder="Full name"></div>
+          <div class="field"><label for="c-email">Email</label><input class="input" id="c-email" name="email" type="email" autocomplete="email" required maxlength="150" placeholder="you@example.com"></div>
+          <div class="field"><label for="c-phone">Phone (optional)</label><input class="input" id="c-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" pattern="[\d\s\+\(\)\-]{7,20}" maxlength="20" title="Digits, spaces, + ( ) and - only" placeholder="0300-1234567"></div>
+          <div class="field"><label for="c-topic">Topic</label><select class="select" id="c-topic" required data-msg="Choose a topic"><option value="">Select a topic</option><option>General question</option><option>Appointments</option><option>Billing</option><option>Reports and records</option><option>Feedback or complaint</option></select></div>
+          <div class="field full"><label for="c-subject">Subject</label><input class="input" id="c-subject" name="subject" required minlength="3" maxlength="120" placeholder="What is this about?"></div>
+          <div class="field full"><label for="c-msg">Message</label><textarea class="textarea" id="c-msg" name="message" required minlength="10" maxlength="2000" rows="5" placeholder="Write your message here (at least 10 characters)"></textarea></div>
+        </div>
+        <div class="field"><label class="check"><input type="checkbox" id="c-consent" required data-msg="Please agree so we can reply to you"> I agree that MediCore may contact me about this message.</label></div>
+        <button class="btn btn-lg" id="c-btn" type="submit">Send message</button>
       </form>
+      <div class="card card-pad stack hidden" id="contact-done" role="status">
+        <span class="badge badge-ok">Message sent</span><h3>Thank you, we have received your message.</h3>
+        <p class="muted">Our front desk will reply to the email address you gave. For emergencies call 0300 111 1001.</p>
+        <button class="btn btn-secondary" id="c-again" type="button">Send another message</button>
+      </div>
+      </div>
     </div>
   </section>
 </main>
 <script src="/js/app.js"></script>
 <script src="/js/layout.js"></script>
 <script>
-  $('#contact-form').addEventListener('submit', (e) => {
+  const cform = $('#contact-form');
+  cform.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const body = `${$('#c-msg').value}\n\nFrom: ${$('#c-name').value}`;
-    location.href = `mailto:frontdesk@medicore.example?subject=${encodeURIComponent($('#c-subject').value)}&body=${encodeURIComponent(body)}`;
+    const v = formValues(cform);
+    const body = { name: v.name, email: v.email, phone: v.phone || null, subject: `[${$('#c-topic').value}] ${v.subject}`, message: v.message };
+    try {
+      await withBusy($('#c-btn'), async () => {
+        await API.post('/contact', body);
+        cform.classList.add('hidden'); $('#contact-done').classList.remove('hidden');
+      });
+    } catch (ex) { Form.fail(cform, ex); }
   });
+  $('#c-again').onclick = () => { cform.reset(); cform.classList.remove('hidden'); $('#contact-done').classList.add('hidden'); $('#c-name').focus(); };
 </script>
 </body>
 </html>

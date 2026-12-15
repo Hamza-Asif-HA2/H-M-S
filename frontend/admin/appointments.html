@@ -15,12 +15,12 @@
   <a class="btn" href="/appointment-booking.html">Book for a patient</a></div>
 
 <div class="card">
-  <div class="toolbar">
-    <input class="input" id="f-date" type="date" aria-label="Date">
-    <select class="select" id="f-doctor" aria-label="Doctor"><option value="">All doctors</option></select>
-    <select class="select" id="f-status" aria-label="Status"><option value="">All statuses</option><option>Scheduled</option><option>Confirmed</option><option>Completed</option><option>Cancelled</option><option>No-Show</option></select>
-    <button class="btn btn-ghost btn-sm" id="f-clear">Clear filters</button><span class="muted small" id="count"></span>
-  </div>
+  <form class="toolbar" role="search" aria-label="Filter appointments">
+    <input class="input" id="f-date" name="date" type="date" aria-label="Date">
+    <select class="select" id="f-doctor" name="doctor_id" aria-label="Doctor"><option value="">All doctors</option></select>
+    <select class="select" id="f-status" name="status" aria-label="Status"><option value="">All statuses</option><option>Scheduled</option><option>Confirmed</option><option>Completed</option><option>Cancelled</option><option>No-Show</option></select>
+    <button type="button" class="btn btn-ghost btn-sm" id="f-clear">Clear filters</button><span class="muted small" id="count" aria-live="polite"></span>
+  </form>
   <div class="table-wrap"><table class="data"><thead><tr><th>Date</th><th>Time</th><th>Patient</th><th>Doctor</th><th>Type</th><th>Status</th><th></th></tr></thead><tbody id="body"></tbody></table></div>
 </div>
 </main>

@@ -15,23 +15,25 @@
   <button class="btn" id="new-btn">Register patient</button></div>
 
 <div class="card">
-  <div class="toolbar"><input class="input search" id="q" type="search" placeholder="Search by name, phone or ID" aria-label="Search patients"><span class="muted small" id="count"></span></div>
+  <form class="toolbar" role="search" aria-label="Search patients"><input class="input search" id="q" type="search" placeholder="Search by name, phone or ID" aria-label="Search patients"><span class="muted small" id="count" aria-live="polite"></span></form>
   <div class="table-wrap"><table class="data" id="tbl"><thead><tr><th>ID</th><th>Patient</th><th>Age</th><th>Blood</th><th>Phone</th><th>Registered</th><th></th></tr></thead><tbody id="body"></tbody></table></div>
 </div>
-<div class="overlay" id="m-patient"><form class="modal wide" id="f-patient" novalidate>
+<div class="overlay" id="m-patient"><form class="modal wide" id="f-patient" novalidate aria-labelledby="m-title">
   <div class="modal-head"><h3 id="m-title">Register patient</h3><button type="button" class="btn btn-ghost btn-sm" onclick="Modal.close('m-patient')" aria-label="Close">×</button></div>
   <div class="modal-body stack"><div id="f-error" class="form-error hidden" role="alert"></div>
+    <p class="req-note">Fields marked <b>*</b> are required.</p>
     <div class="form-grid">
-      <div class="field full" data-new><label for="full_name">Full name</label><input class="input" id="full_name" name="full_name" maxlength="150"></div>
-      <div class="field" data-new><label for="date_of_birth">Date of birth</label><input class="input" id="date_of_birth" name="date_of_birth" type="date"></div>
-      <div class="field" data-new><label for="gender">Gender</label><select class="select" id="gender" name="gender"><option>Male</option><option>Female</option><option>Other</option></select></div>
+      <div class="field full" data-new><label for="full_name">Full name</label><input class="input" id="full_name" name="full_name" maxlength="150" minlength="2" required autocomplete="off" placeholder="Patient full name"></div>
+      <div class="field" data-new><label for="date_of_birth">Date of birth</label><input class="input" id="date_of_birth" name="date_of_birth" type="date" required min="1900-01-01" data-msg="Enter a date of birth that is not in the future"></div>
+      <div class="field" data-new><label for="gender">Gender</label><select class="select" id="gender" name="gender" required><option value="">Select</option><option>Male</option><option>Female</option><option>Other</option></select></div>
       <div class="field" data-new><label for="blood_group">Blood group</label><select class="select" id="blood_group" name="blood_group"><option value="">Unknown</option><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>AB+</option><option>AB-</option><option>O+</option><option>O-</option></select></div>
-      <div class="field"><label for="phone">Phone</label><input class="input" id="phone" name="phone" type="tel"></div>
-      <div class="field full"><label for="email">Email</label><input class="input" id="email" name="email" type="email"></div>
+      <div class="field"><label for="phone">Phone</label><input class="input" id="phone" name="phone" type="tel" inputmode="tel" required pattern="[\d\s\+\(\)\-]{7,20}" minlength="7" maxlength="20" title="Digits, spaces, + ( ) and - only" placeholder="0300-1234567"></div>
+      <div class="field full"><label for="email">Email</label><input class="input" id="email" name="email" type="email" maxlength="150" placeholder="Optional"></div>
       <div class="field full"><label for="address">Address</label><input class="input" id="address" name="address" maxlength="500"></div>
-      <div class="field"><label for="emergency_contact_name">Emergency contact</label><input class="input" id="emergency_contact_name" name="emergency_contact_name"></div>
-      <div class="field"><label for="emergency_contact_phone">Emergency phone</label><input class="input" id="emergency_contact_phone" name="emergency_contact_phone" type="tel"></div>
-    </div><p class="hint" data-new>A random 6 digit portal PIN is generated and shown once after saving.</p></div>
+      <div class="field"><label for="emergency_contact_name">Emergency contact</label><input class="input" id="emergency_contact_name" name="emergency_contact_name" maxlength="150" minlength="2"></div>
+      <div class="field"><label for="emergency_contact_phone">Emergency phone</label><input class="input" id="emergency_contact_phone" name="emergency_contact_phone" type="tel" inputmode="tel" pattern="[\d\s\+\(\)\-]{7,20}" maxlength="20" title="Digits, spaces, + ( ) and - only"></div>
+    <div class="field full" data-new><label for="portal_pin">Portal PIN (optional)</label><input class="input num" id="portal_pin" name="portal_pin" inputmode="numeric" data-digits maxlength="6" pattern="\d{6}" data-msg="The PIN must be exactly 6 digits" autocomplete="off" placeholder="Leave empty to generate one"><span class="hint">A random 6 digit PIN is generated and shown once after saving when this is empty.</span></div>
+    </div></div>
   <div class="modal-foot"><button type="button" class="btn btn-secondary" onclick="Modal.close('m-patient')">Cancel</button><button class="btn" id="save-btn" type="submit">Save</button></div>
 </form></div>
 <div class="overlay" id="m-pin"><div class="modal" style="width:min(420px,100%)"><div class="modal-head"><h3>Portal sign-in details</h3></div>
@@ -70,7 +72,7 @@
     editId = p ? p.Patient_ID : null;
     $('#m-title').textContent = p ? `Edit ${p.Full_Name}` : 'Register patient';
     $$('[data-new]').forEach((el) => el.classList.toggle('hidden', !!p));
-    const f = $('#f-patient'); f.reset(); $('#f-error').classList.add('hidden');
+    const f = $('#f-patient'); f.reset(); $('#date_of_birth').max = Fmt.today();
     if (p) {
       const map = { phone: 'Phone', email: 'Email', address: 'Address', emergency_contact_name: 'Emergency_Contact_Name', emergency_contact_phone: 'Emergency_Contact_Phone' };
       Object.entries(map).forEach(([k, col]) => { f.elements[k].value = p[col] || ''; });
@@ -96,15 +98,14 @@
   function showPin(id, pin) { $('#pin-id').textContent = id; $('#pin-val').textContent = pin; Modal.open('m-pin'); }
   $('#f-patient').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const err = $('#f-error'); err.classList.add('hidden');
-    const v = formValues(e.target);
+    const v = formValues(e.target); if (!v.portal_pin) delete v.portal_pin;
     try {
       await withBusy($('#save-btn'), async () => {
         if (editId) { await API.put('/patients/' + editId, v); Toast.success('Patient updated'); }
         else { const r = await API.post('/patients', v); Toast.success('Patient registered'); setTimeout(() => showPin(r.Patient_ID, r.portal_pin), 100); }
         Modal.close('m-patient'); load();
       });
-    } catch (ex) { err.textContent = ex.message; err.classList.remove('hidden'); }
+    } catch (ex) { Form.fail(e.target, ex); }
   });
 
 </script>

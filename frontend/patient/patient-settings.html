@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My details</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap">
+  <link rel="stylesheet" href="/main.css">
+</head>
+<body data-shell="patient" data-active="settings">
+<main class="main" id="main">
+<div class="page-head"><div><h1>My details</h1><p>Keep your contact information up to date and manage your sign-in PIN.</p></div></div>
+
+<div class="grid grid-2" style="align-items:start">
+  <form class="card card-pad stack" id="details-form" novalidate aria-labelledby="details-title">
+    <div><h3 id="details-title">Contact details</h3><p class="req-note" style="margin-top:4px">Fields marked <b>*</b> are required. Your name and date of birth can only be changed by the front desk.</p></div>
+    <div class="form-error hidden" role="alert"></div>
+    <div class="form-grid">
+      <div class="field"><label for="s-name">Full name</label><input class="input" id="s-name" disabled></div>
+      <div class="field"><label for="s-dob">Date of birth</label><input class="input" id="s-dob" disabled></div>
+      <div class="field"><label for="s-phone">Phone</label><input class="input" id="s-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" required minlength="7" maxlength="20" pattern="[\d\s\+\(\)\-]{7,20}" title="Digits, spaces, + ( ) and - only"></div>
+      <div class="field"><label for="s-email">Email</label><input class="input" id="s-email" name="email" type="email" autocomplete="email" maxlength="150" placeholder="you@example.com"></div>
+      <div class="field full"><label for="s-address">Address</label><textarea class="textarea" id="s-address" name="address" maxlength="500" rows="2" autocomplete="street-address"></textarea></div>
+      <div class="field"><label for="s-ecn">Emergency contact name</label><input class="input" id="s-ecn" name="emergency_contact_name" maxlength="150" minlength="2" autocomplete="off"></div>
+      <div class="field"><label for="s-ecp">Emergency contact phone</label><input class="input" id="s-ecp" name="emergency_contact_phone" type="tel" inputmode="tel" maxlength="20" pattern="[\d\s\+\(\)\-]{7,20}" title="Digits, spaces, + ( ) and - only"></div>
+    </div>
+    <div class="row"><button class="btn" id="details-btn" type="submit">Save changes</button><button class="btn btn-secondary" type="reset">Undo changes</button></div>
+  </form>
+
+  <form class="card card-pad stack" id="pin-form" novalidate aria-labelledby="pin-title">
+    <div><h3 id="pin-title">Change PIN</h3><p class="muted" style="margin-top:4px">Your PIN is six digits. Choose one that is not your birth year or phone number.</p></div>
+    <div class="form-error hidden" role="alert"></div>
+    <div class="field"><label for="pin-cur">Current PIN</label><input class="input" id="pin-cur" name="current_pin" type="password" inputmode="numeric" data-digits maxlength="10" required autocomplete="current-password"></div>
+    <div class="field"><label for="pin-new">New PIN</label><input class="input" id="pin-new" name="new_pin" type="password" inputmode="numeric" data-digits minlength="6" maxlength="6" pattern="\d{6}" data-msg="The new PIN must be exactly 6 digits" required autocomplete="new-password"><div class="strength" aria-hidden="true"><i id="pin-meter"></i></div><span class="hint" id="pin-hint">Six digits.</span></div>
+    <div class="field"><label for="pin-conf">Confirm new PIN</label><input class="input" id="pin-conf" name="confirm_pin" type="password" inputmode="numeric" data-digits maxlength="6" required data-match="#pin-new" data-match-msg="The PINs do not match" autocomplete="new-password"></div>
+    <button class="btn" id="pin-btn" type="submit">Change PIN</button>
+  </form>
+</div>
+</main>
+<script src="/js/app.js"></script>
+<script src="/js/layout.js"></script>
+<script>
+  const me = window.currentUser;
+  let patient = null;
+  const df = $('#details-form'), pf = $('#pin-form');
+  if (me) load();
+  function fill() {
+    $('#s-name').value = patient.Full_Name; $('#s-dob').value = Fmt.date(patient.Date_Of_Birth);
+    df.elements.phone.value = patient.Phone || ''; df.elements.email.value = patient.Email || ''; df.elements.address.value = patient.Address || '';
+    df.elements.emergency_contact_name.value = patient.Emergency_Contact_Name || ''; df.elements.emergency_contact_phone.value = patient.Emergency_Contact_Phone || '';
+  }
+  async function load() {
+    try { patient = (await API.get(`/patients/${me.id}/profile`)).patient; fill(); } catch (e) { Toast.error(e.message); }
+  }
+  // "Undo changes" restores the saved values rather than blanking the form
+  df.addEventListener('reset', (e) => { e.preventDefault(); fill(); Form.clear(df); });
+  df.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      await withBusy($('#details-btn'), async () => {
+        await API.put(`/patients/${me.id}`, formValues(df));
+        Toast.success('Your details were saved'); load();
+      });
+    } catch (ex) { Form.fail(df, ex); }
+  });
+  // simple strength hint for the new PIN
+  $('#pin-new').addEventListener('input', (e) => {
+    const v = e.target.value; let score = 0;
+    if (v.length === 6) score = 1;
+    if (v.length === 6 && new Set(v).size >= 4) score = 2;
+    if (v.length === 6 && new Set(v).size >= 5 && !/012345|123456|234567|345678|456789|987654|876543|765432|654321/.test(v)) score = 3;
+    const m = $('#pin-meter'); m.style.width = ['0', '33%', '66%', '100%'][score]; m.style.background = ['var(--bad)', 'var(--bad)', 'var(--warn)', 'var(--ok)'][score];
+    $('#pin-hint').textContent = v.length < 6 ? 'Six digits.' : ['', 'Weak: repeated digits are easy to guess.', 'Fair', 'Strong'][score];
+  });
+  pf.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      await withBusy($('#pin-btn'), async () => {
+        await API.post(`/patients/${me.id}/change-pin`, formValues(pf));
+        Toast.success('PIN changed. Use the new PIN next time you sign in.'); pf.reset(); $('#pin-meter').style.width = '0';
+      });
+    } catch (ex) { Form.fail(pf, ex); }
+  });
+</script>
+</body>
+</html>

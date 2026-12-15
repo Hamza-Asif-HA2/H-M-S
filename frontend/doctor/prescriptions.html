@@ -13,7 +13,7 @@
 <main class="main" id="main">
 <div class="page-head"><div><h1>Prescriptions</h1><p>Medicines you have prescribed, newest first.</p></div><button class="btn" id="new-btn">New prescription</button></div>
 
-<div class="card"><div class="toolbar"><input class="input search" id="q" type="search" placeholder="Search by patient or medicine" aria-label="Search prescriptions"><select class="select" id="f-status" aria-label="Status"><option value="">All statuses</option><option>Active</option><option>Completed</option><option>Cancelled</option></select></div>
+<div class="card"><form class="toolbar" role="search" aria-label="Filter prescriptions"><input class="input search" id="q" type="search" placeholder="Search by patient or medicine" aria-label="Search prescriptions"><select class="select" id="f-status" aria-label="Status"><option value="">All statuses</option><option>Active</option><option>Completed</option><option>Cancelled</option></select></form>
 <div id="list"></div></div>
 </main>
 <script src="/js/app.js"></script>

@@ -20,18 +20,19 @@
         <div class="row"><a class="btn" id="signin-link" href="/patient/patient-portal.html">Patient sign in</a><a class="btn btn-secondary" href="/patient/patient-register.html">Create an account</a></div>
       </div>
       <div id="booking" class="grid grid-main hidden">
-        <form class="card card-pad stack" id="book-form" novalidate>
+        <form class="card card-pad stack" id="book-form" novalidate aria-label="Book an appointment">
           <div id="book-error" class="form-error hidden" role="alert"></div>
-          <div class="field hidden" id="patient-field"><label for="patient">Patient ID (staff booking)</label><input class="input num" id="patient" inputmode="numeric"></div>
+          <p class="req-note">Fields marked <b>*</b> are required.</p>
+          <div class="field hidden" id="patient-field"><label for="patient">Patient ID (staff booking)</label><input class="input num" id="patient" name="patient_id" inputmode="numeric" data-digits pattern="\d{4,9}" maxlength="9" data-msg="Enter the patient ID (numbers only)" placeholder="e.g. 1001"></div>
           <div class="form-grid">
-            <div class="field"><label for="dept">Department</label><select class="select" id="dept"><option value="">All departments</option></select></div>
-            <div class="field"><label for="doctor">Doctor</label><select class="select" id="doctor" required><option value="">Select a doctor</option></select></div>
-            <div class="field"><label for="date">Date</label><input class="input" id="date" type="date" required></div>
-            <div class="field"><label for="type">Visit type</label><select class="select" id="type"><option>Consultation</option><option>Follow-Up</option><option>Emergency</option><option>Procedure</option></select></div>
+            <div class="field"><label for="dept">Department</label><select class="select" id="dept" name="department"><option value="">All departments</option></select></div>
+            <div class="field"><label for="doctor">Doctor</label><select class="select" id="doctor" name="doctor_id" required data-msg="Choose a doctor"><option value="">Select a doctor</option></select></div>
+            <div class="field"><label for="date">Date</label><input class="input" id="date" name="appointment_date" type="date" required data-msg="Choose a date (today or later)"></div>
+            <div class="field"><label for="type">Visit type</label><select class="select" id="type" name="type" required><option>Consultation</option><option>Follow-Up</option><option>Emergency</option><option>Procedure</option></select></div>
           </div>
-          <div class="field"><span class="label">Time</span><div class="slots" id="slots"><span class="hint">Choose a doctor and a date to see free times.</span></div></div>
-          <div class="field"><label for="reason">Reason for visit</label><textarea class="textarea" id="reason" maxlength="500" placeholder="Short description, for example chest pain on exertion"></textarea></div>
-          <button class="btn btn-lg" id="book-btn" type="submit" disabled>Confirm appointment</button>
+          <div class="field"><label for="time">Time</label><div class="slots" id="slots" role="group" aria-label="Available times"><span class="hint">Choose a doctor and a date to see free times.</span></div><input class="visually-hidden" id="time" name="start_time" required tabindex="-1" autocomplete="off" aria-label="Selected time" data-msg="Choose one of the available times"></div>
+          <div class="field"><label for="reason">Reason for visit</label><textarea class="textarea" id="reason" name="reason" maxlength="500" minlength="3" placeholder="Short description, for example chest pain on exertion"></textarea></div>
+          <button class="btn btn-lg" id="book-btn" type="submit">Confirm appointment</button>
         </form>
         <aside class="card card-pad stack">
           <h3>Fees</h3>
@@ -58,7 +59,7 @@
     $('#signin-link').href = Auth.loginUrl('patient');
   } else {
     $('#booking').classList.remove('hidden');
-    if (isStaff) $('#patient-field').classList.remove('hidden');
+    if (isStaff) { $('#patient-field').classList.remove('hidden'); $('#patient').required = true; }
     init();
   }
   let slot = null, doctors = [];
@@ -78,7 +79,7 @@
     loadSlots();
   }
   async function loadSlots() {
-    slot = null; $('#book-btn').disabled = true;
+    slot = null; $('#time').value = '';
     const doc = $('#doctor').value, date = $('#date').value;
     if (!doc || !date) { setHTML('#slots', html`<span class="hint">Choose a doctor and a date to see free times.</span>`); return; }
     setHTML('#slots', html`<span class="hint">Loading times…</span>`);
@@ -92,14 +93,12 @@
   $('#slots').addEventListener('click', (e) => {
     const b = e.target.closest('.slot'); if (!b || b.disabled) return;
     $$('.slot').forEach((x) => x.classList.remove('selected')); b.classList.add('selected');
-    slot = b.dataset.time; $('#book-btn').disabled = false;
+    slot = b.dataset.time; $('#time').value = slot; Form.check($('#time'));
   });
   $('#book-form').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const err = $('#book-error'); err.classList.add('hidden');
     const body = { doctor_id: Number($('#doctor').value), appointment_date: $('#date').value, start_time: slot, end_time: addMinutes(slot, 30), type: $('#type').value, reason: $('#reason').value.trim() || null };
     if (isStaff) body.patient_id = Number($('#patient').value);
-    if (isStaff && !body.patient_id) { err.textContent = 'Enter the patient ID.'; err.classList.remove('hidden'); return; }
     try {
       await withBusy($('#book-btn'), async () => {
         await API.post('/appointments', body);
@@ -107,7 +106,7 @@
         $('#booked-text').textContent = `${doc ? doc.Full_Name : 'Your doctor'} on ${Fmt.date(body.appointment_date)} at ${slot}`;
         $('#booking').classList.add('hidden'); $('#booked').classList.remove('hidden');
       });
-    } catch (ex) { err.textContent = ex.message; err.classList.remove('hidden'); loadSlots(); }
+    } catch (ex) { Form.fail(e.target, ex); loadSlots(); }
   });
 
 </script>

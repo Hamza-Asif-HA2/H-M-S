@@ -47,12 +47,38 @@
         <div><h3 style="margin-bottom:12px">Current admission</h3>${adm ? html`<dl class="kv"><dt>Status</dt><dd>${Fmt.badge('Admitted')}</dd><dt>Department</dt><dd>${adm.Department}</dd><dt>Room and bed</dt><dd>${adm.Room_Number} · ${adm.Bed_Number}</dd><dt>Doctor</dt><dd>${adm.Doctor_Name}</dd><dt>Diagnosis</dt><dd>${adm.Diagnosis || '—'}</dd><dt>Since</dt><dd>${Fmt.date(adm.Admission_Date)}</dd></dl>` : html`<p class="muted">Not admitted.</p>`}</div></div></div>
       <div class="tab-panel">${data.rx.length ? data.rx.map((r) => html`<div class="card-pad" style="border-top:1px solid var(--line)"><div class="row-between"><div><strong>Prescription #${r.Prescription_ID}</strong> <span class="muted small">${Fmt.date(r.Issue_Date)} · ${r.Doctor_Name}</span></div><div class="row">${Fmt.badge(r.Status)}<button class="btn btn-sm btn-secondary" data-rxpdf="${r.Prescription_ID}">${icon('download')} PDF</button></div></div>
         <div class="table-wrap"><table class="data" style="margin-top:8px"><thead><tr><th>Medicine</th><th>Dose</th><th>How often</th><th>Duration</th><th class="num">Qty</th></tr></thead><tbody>${r.items.map((i) => html`<tr><td><div class="cell-main">${i.Medicine_Name}</div>${i.Instructions ? html`<div class="cell-sub">${i.Instructions}</div>` : ''}</td><td>${i.Dosage || '—'}</td><td>${i.Frequency || '—'}</td><td>${i.Duration || '—'}</td><td class="num">${i.Quantity}</td></tr>`)}</tbody></table></div>${r.Notes ? html`<p class="small muted" style="margin-top:8px">Doctor's note: ${r.Notes}</p>` : ''}</div>`) : emptyState('No prescriptions yet')}</div>
-      <div class="tab-panel">${hist.length ? hist.map((h) => html`<div class="card-pad" style="border-top:1px solid var(--line)"><div class="row-between"><strong>${h.Diagnosis || 'Visit'}</strong><span class="muted small">${Fmt.date(h.Visit_Date)} · ${h.Doctor_Name}</span></div><p class="muted" style="margin-top:4px">${h.Treatment || ''}</p>${h.Allergies ? html`<p class="small">Allergies: ${h.Allergies}</p>` : ''}${h.Chronic_Conditions ? html`<p class="small">Chronic conditions: ${h.Chronic_Conditions}</p>` : ''}</div>`) : emptyState('No medical history recorded')}</div>
+      <div class="tab-panel">${isDoctor ? histForm() : ''}${hist.length ? hist.map((h) => html`<div class="card-pad" style="border-top:1px solid var(--line)"><div class="row-between"><strong>${h.Diagnosis || 'Visit'}</strong><span class="muted small">${Fmt.date(h.Visit_Date)} · ${h.Doctor_Name}</span></div><p class="muted" style="margin-top:4px">${h.Treatment || ''}</p>${h.Allergies ? html`<p class="small">Allergies: ${h.Allergies}</p>` : ''}${h.Chronic_Conditions ? html`<p class="small">Chronic conditions: ${h.Chronic_Conditions}</p>` : ''}${h.Notes ? html`<p class="small">Notes: ${h.Notes}</p>` : ''}</div>`) : emptyState('No medical history recorded')}</div>
       <div class="tab-panel"><div class="table-wrap"><table class="data"><thead><tr><th>Date</th><th>Time</th><th>Doctor</th><th>Type</th><th>Status</th></tr></thead><tbody>${data.appts.length ? data.appts.map((a) => html`<tr><td>${Fmt.date(a.Appointment_Date)}</td><td class="num">${Fmt.time(a.Start_Time)}</td><td><div class="cell-main">${a.Doctor_Name}</div><div class="cell-sub">${a.Specialization}</div></td><td>${a.Type}</td><td>${Fmt.badge(a.Status)}</td></tr>`) : html`<tr><td colspan="5">${emptyState('No appointments')}</td></tr>`}</tbody></table></div></div>
       ${data.bills ? html`<div class="tab-panel"><div class="table-wrap"><table class="data"><thead><tr><th>Bill</th><th>Type</th><th>Date</th><th class="num">Total</th><th class="num">Balance</th><th>Status</th><th></th></tr></thead><tbody>${data.bills.length ? data.bills.map((b) => html`<tr><td class="num">#${b.Bill_ID}</td><td>${Fmt.badge(b.Billing_Type)}</td><td>${Fmt.date(b.Bill_Date)}</td><td class="num">${Fmt.currency(b.Total_Amount)}</td><td class="num">${Fmt.currency(b.Balance)}</td><td>${Fmt.badge(b.Payment_Status)}</td><td><div class="actions"><button class="btn btn-sm btn-secondary" data-billpdf="${b.Bill_ID}">${icon('download')} PDF</button></div></td></tr>`) : html`<tr><td colspan="7">${emptyState('No bills')}</td></tr>`}</tbody></table></div></div>` : ''}
     </div>`);
     initTabs('r-tabs');
   }
+  // Doctors add medical history entries with this form
+  function histForm() {
+    return html`<form id="hist-form" class="card-pad stack" novalidate aria-labelledby="hist-title" style="background:var(--surface-2)">
+      <div><h3 id="hist-title">Add a history note</h3><p class="req-note" style="margin-top:4px">Fields marked <b>*</b> are required.</p></div>
+      <div class="form-error hidden" role="alert"></div>
+      <div class="form-grid">
+        <div class="field full"><label for="h-dx">Diagnosis</label><input class="input" id="h-dx" name="diagnosis" required minlength="2" maxlength="1000" placeholder="e.g. Type 2 diabetes"></div>
+        <div class="field full"><label for="h-tx">Treatment</label><textarea class="textarea" id="h-tx" name="treatment" maxlength="2000" rows="2" placeholder="What was done or prescribed"></textarea></div>
+        <div class="field"><label for="h-al">Allergies</label><input class="input" id="h-al" name="allergies" maxlength="500" placeholder="e.g. Penicillin"></div>
+        <div class="field"><label for="h-cc">Chronic conditions</label><input class="input" id="h-cc" name="chronic_conditions" maxlength="500" placeholder="e.g. Hypertension"></div>
+        <div class="field full"><label for="h-su">Past surgeries</label><input class="input" id="h-su" name="surgeries" maxlength="1000"></div>
+        <div class="field full"><label for="h-no">Notes</label><textarea class="textarea" id="h-no" name="notes" maxlength="2000" rows="2"></textarea></div>
+      </div>
+      <div><button class="btn" id="hist-btn" type="submit">Save note</button></div>
+    </form>`;
+  }
+  document.addEventListener('submit', async (e) => {
+    if (e.target.id !== 'hist-form') return; e.preventDefault();
+    try {
+      await withBusy($('#hist-btn'), async () => {
+        await API.post(`/patients/${pid}/history`, formValues(e.target));
+        Toast.success('History note saved'); await load();
+        const tab = $$('#r-tabs .tab')[2]; if (tab) tab.click();
+      });
+    } catch (ex) { Form.fail(e.target, ex); }
+  });
   document.addEventListener('click', (e) => {
     const a = e.target.closest('[data-rxpdf]'); if (a) API.openPdf(`/prescriptions/${a.dataset.rxpdf}/pdf`);
     const b = e.target.closest('[data-billpdf]'); if (b) API.openPdf(`/billing/${b.dataset.billpdf}/pdf`);

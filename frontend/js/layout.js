@@ -18,6 +18,7 @@ const NAV = {
       { key: 'resources', text: 'Rooms and beds', href: '/admin/resources.html', icon: 'door', roles: ['Super Admin', 'Admin', 'Receptionist'] },
       { key: 'equipment', text: 'Equipment', href: '/admin/equipment.html', icon: 'box', roles: ['Super Admin', 'Admin', 'Receptionist'] },
       { key: 'medicines', text: 'Medicines', href: '/admin/medicines.html', icon: 'pill', roles: ['Super Admin', 'Admin', 'Finance'] },
+      { key: 'messages', text: 'Messages', href: '/admin/messages.html', icon: 'mail' },
     ] },
   ],
   doctor: [
@@ -31,6 +32,7 @@ const NAV = {
       { key: 'overview', text: 'Overview', href: '/patient/patient-dashboard.html', icon: 'grid' },
       { key: 'record', text: 'Medical record', href: '/patient/patient-record.html', icon: 'file' },
       { key: 'book', text: 'Book appointment', href: '/appointment-booking.html', icon: 'calendar' },
+      { key: 'settings', text: 'My details', href: '/patient/patient-settings.html', icon: 'user' },
     ] },
   ],
 };

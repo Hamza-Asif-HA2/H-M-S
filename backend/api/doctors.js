@@ -149,7 +149,7 @@ router.put('/:id', authMiddleware, adminOnly, validate(doctorSchema), async (req
     await query(`
       UPDATE Doctors
       SET Full_Name=@fn, Specialization=@spec, Department_ID=@dept,
-          Phone=@phone, Email=@email, License_Number=@lic, Is_Available=@av,
+          Phone=@phone, Email=@email, License_Number=COALESCE(@lic, License_Number), Is_Available=@av,
           Password_Hash=COALESCE(@hash, Password_Hash)
       WHERE Doctor_ID=@id
     `, { fn: full_name, spec: specialization, dept: department_id, phone: phone||null, email: email||null,

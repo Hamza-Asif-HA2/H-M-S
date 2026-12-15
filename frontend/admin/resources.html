@@ -17,25 +17,25 @@
 <div class="card" id="tabs"><div class="tabs" role="tablist"><button class="tab" role="tab">Rooms</button><button class="tab" role="tab">Beds</button></div>
   <div class="tab-panel"><div class="table-wrap"><table class="data"><thead><tr><th>Room</th><th>Department</th><th>Type</th><th>Occupancy</th><th class="num">Daily rate</th><th></th></tr></thead><tbody id="rooms"></tbody></table></div></div>
   <div class="tab-panel"><div class="table-wrap"><table class="data"><thead><tr><th>Bed</th><th>Room</th><th>Type</th><th>Status</th><th></th></tr></thead><tbody id="beds"></tbody></table></div></div>
-</div><div class="overlay" id="m-room"><form class="modal wide" id="f-m-room" novalidate>
+</div><div class="overlay" id="m-room"><form class="modal wide" id="f-m-room" novalidate aria-label="Room details">
   <div class="modal-head"><h3 id="m-room-title">Add room</h3><button type="button" class="btn btn-ghost btn-sm" onclick="Modal.close('m-room')" aria-label="Close">×</button></div>
-  <div class="modal-body stack"><div id="m-room-error" class="form-error hidden" role="alert"></div><div class="form-grid">
-  <div class="field"><label for="r-num">Room number</label><input class="input" id="r-num" name="room_number" maxlength="20"></div>
-  <div class="field"><label for="r-type">Room type</label><select class="select" id="r-type" name="room_type"><option>General</option><option>ICU</option><option>Emergency</option><option>Private</option><option>Semi-Private</option><option>Operation</option><option>Recovery</option></select></div>
-  <div class="field"><label for="r-dept">Department</label><select class="select" id="r-dept" name="department_id"></select></div>
-  <div class="field"><label for="r-floor">Floor</label><input class="input num" id="r-floor" name="floor" type="number" min="0" max="50"></div>
-  <div class="field"><label for="r-beds">Number of beds</label><input class="input num" id="r-beds" name="total_beds" type="number" min="1" max="50" value="1"></div>
-  <div class="field"><label for="r-rate">Daily rate (PKR)</label><input class="input num" id="r-rate" name="daily_rate" type="number" min="0" value="0"></div>
-  <label class="row full small" id="r-auto-wrap"><input type="checkbox" id="r-auto" checked> Create the beds automatically</label>
+  <div class="modal-body stack"><div id="m-room-error" class="form-error hidden" role="alert"></div><p class="req-note">Fields marked <b>*</b> are required.</p><div class="form-grid">
+  <div class="field"><label for="r-num">Room number</label><input class="input" id="r-num" name="room_number" maxlength="20" required pattern="[A-Za-z0-9\-]+" title="Letters, numbers and - only, e.g. ICU-203" placeholder="e.g. G-402"></div>
+  <div class="field"><label for="r-type">Room type</label><select class="select" id="r-type" name="room_type" required><option>General</option><option>ICU</option><option>Emergency</option><option>Private</option><option>Semi-Private</option><option>Operation</option><option>Recovery</option></select></div>
+  <div class="field"><label for="r-dept">Department</label><select class="select" id="r-dept" name="department_id" required data-msg="Choose a department"></select></div>
+  <div class="field"><label for="r-floor">Floor</label><input class="input num" id="r-floor" name="floor" type="number" inputmode="numeric" min="0" max="50" step="1"></div>
+  <div class="field"><label for="r-beds">Number of beds</label><input class="input num" id="r-beds" name="total_beds" type="number" inputmode="numeric" min="1" max="50" step="1" value="1" required></div>
+  <div class="field"><label for="r-rate">Daily rate (PKR)</label><input class="input num" id="r-rate" name="daily_rate" type="number" inputmode="decimal" min="0" max="1000000" step="0.01" value="0" required></div>
+  <label class="check full" id="r-auto-wrap"><input type="checkbox" id="r-auto" checked> Create the beds automatically</label>
 </div></div>
   <div class="modal-foot"><button type="button" class="btn btn-secondary" onclick="Modal.close('m-room')">Cancel</button><button class="btn" id="save-room" type="submit">Save</button></div>
-</form></div><div class="overlay" id="m-bed"><form class="modal" id="f-m-bed" novalidate>
+</form></div><div class="overlay" id="m-bed"><form class="modal" id="f-m-bed" novalidate aria-label="Bed details">
   <div class="modal-head"><h3 id="m-bed-title">Add bed</h3><button type="button" class="btn btn-ghost btn-sm" onclick="Modal.close('m-bed')" aria-label="Close">×</button></div>
-  <div class="modal-body stack"><div id="m-bed-error" class="form-error hidden" role="alert"></div><div class="form-grid">
-  <div class="field"><label for="b-num">Bed number</label><input class="input" id="b-num" name="bed_number" maxlength="20"></div>
-  <div class="field"><label for="b-type">Bed type</label><select class="select" id="b-type" name="bed_type"><option>Standard</option><option>ICU</option><option>Pediatric</option><option>Bariatric</option><option>Electric</option></select></div>
-  <div class="field"><label for="b-room">Room</label><select class="select" id="b-room" name="room_id"></select></div>
-  <div class="field"><label for="b-status">Status</label><select class="select" id="b-status" name="status"><option>Available</option><option>Maintenance</option><option>Reserved</option></select></div>
+  <div class="modal-body stack"><div id="m-bed-error" class="form-error hidden" role="alert"></div><p class="req-note">Fields marked <b>*</b> are required.</p><div class="form-grid">
+  <div class="field"><label for="b-num">Bed number</label><input class="input" id="b-num" name="bed_number" maxlength="20" required pattern="[A-Za-z0-9\-]+" title="Letters, numbers and - only, e.g. G-401-7" placeholder="e.g. G-401-7"></div>
+  <div class="field"><label for="b-type">Bed type</label><select class="select" id="b-type" name="bed_type" required><option>Standard</option><option>ICU</option><option>Pediatric</option><option>Bariatric</option><option>Electric</option></select></div>
+  <div class="field"><label for="b-room">Room</label><select class="select" id="b-room" name="room_id" required data-msg="Choose a room"></select></div>
+  <div class="field"><label for="b-status">Status</label><select class="select" id="b-status" name="status" required><option>Available</option><option>Maintenance</option><option>Reserved</option></select></div>
 </div></div>
   <div class="modal-foot"><button type="button" class="btn btn-secondary" onclick="Modal.close('m-bed')">Cancel</button><button class="btn" id="save-bed" type="submit">Save</button></div>
 </form></div>
@@ -68,13 +68,13 @@
   }
   function openRoom(r) {
     roomEdit = r ? r.Room_ID : null; $('#m-room-title').textContent = r ? `Edit room ${r.Room_Number}` : 'Add room';
-    const f = $('#f-m-room'); f.reset(); $('#m-room-error').classList.add('hidden'); $('#r-auto-wrap').classList.toggle('hidden', !!r); $('#r-dept').closest('.field').classList.toggle('hidden', !!r);
+    const f = $('#f-m-room'); f.reset(); $('#r-auto-wrap').classList.toggle('hidden', !!r); $('#r-dept').closest('.field').classList.toggle('hidden', !!r);
     if (r) { f.elements.room_number.value = r.Room_Number; f.elements.room_type.value = r.Room_Type; f.elements.floor.value = r.Floor ?? ''; f.elements.total_beds.value = r.Total_Beds; f.elements.daily_rate.value = r.Daily_Rate; }
     Modal.open('m-room');
   }
   function openBed(b) {
     bedEdit = b ? b.Bed_ID : null; $('#m-bed-title').textContent = b ? `Edit bed ${b.Bed_Number}` : 'Add bed';
-    const f = $('#f-m-bed'); f.reset(); $('#m-bed-error').classList.add('hidden'); $('#b-room').closest('.field').classList.toggle('hidden', !!b);
+    const f = $('#f-m-bed'); f.reset(); $('#b-room').closest('.field').classList.toggle('hidden', !!b);
     if (b) { f.elements.bed_number.value = b.Bed_Number; f.elements.bed_type.value = b.Bed_Type; f.elements.status.value = b.Status === 'Occupied' ? 'Available' : b.Status; }
     Modal.open('m-bed');
   }
@@ -89,7 +89,7 @@
     } catch (ex) { Toast.error(ex.message); }
   });
   $('#f-m-room').addEventListener('submit', async (e) => {
-    e.preventDefault(); const err = $('#m-room-error'); err.classList.add('hidden');
+    e.preventDefault();
     const v = formValues(e.target); ['floor', 'total_beds', 'daily_rate', 'department_id'].forEach((k) => { v[k] = v[k] === '' || v[k] === undefined ? null : Number(v[k]); });
     if (v.floor === null) delete v.floor;
     try {
@@ -101,13 +101,13 @@
         }
         Toast.success('Room saved'); Modal.close('m-room'); load();
       });
-    } catch (ex) { err.textContent = ex.message; err.classList.remove('hidden'); }
+    } catch (ex) { Form.fail(e.target, ex); }
   });
   $('#f-m-bed').addEventListener('submit', async (e) => {
-    e.preventDefault(); const err = $('#m-bed-error'); err.classList.add('hidden');
+    e.preventDefault();
     const v = formValues(e.target); v.room_id = Number(v.room_id);
     try { await withBusy($('#save-bed'), async () => { if (bedEdit) { delete v.room_id; await API.put('/resources/beds/' + bedEdit, v); } else { delete v.status; await API.post('/resources/beds', v); } Toast.success('Bed saved'); Modal.close('m-bed'); load(); }); }
-    catch (ex) { err.textContent = ex.message; err.classList.remove('hidden'); }
+    catch (ex) { Form.fail(e.target, ex); }
   });
 
 </script>

@@ -18,10 +18,11 @@
   </aside>
   <main class="auth-main" id="main"><div class="auth-card">
   <div><h1 style="font-size:1.7rem">Doctor sign in</h1><p class="muted" style="margin-top:6px">Use your hospital email and password.</p></div>
-  <form id="login-form" class="stack" novalidate>
+  <form id="login-form" class="stack" novalidate aria-label="Doctor sign in">
+    <p class="req-note">Fields marked <b>*</b> are required.</p>
     <div id="login-error" class="form-error hidden" role="alert"></div>
-    <div class="field"><label for="e">Email</label><input class="input" id="e" type="email" autocomplete="username" required></div>
-    <div class="field"><label for="p">Password</label><input class="input" id="p" type="password" autocomplete="current-password" required></div>
+    <div class="field"><label for="e">Email</label><input class="input" id="e" name="email" type="email" autocomplete="username" autocapitalize="off" spellcheck="false" required maxlength="150" placeholder="name@hospital.com"></div>
+    <div class="field"><label for="p">Password</label><input class="input" id="p" name="password" type="password" autocomplete="current-password" required minlength="6" maxlength="100"></div>
     <button class="btn btn-lg btn-block" id="login-btn" type="submit">Sign in</button>
   </form>
   <div class="auth-links"><a href="/admin/login.html">Staff sign in</a><a href="/patient/patient-portal.html">Patient portal</a></div></div></main>
@@ -34,14 +35,13 @@
   const form = $('#login-form');
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const err = $('#login-error'); err.classList.add('hidden');
     try {
       await withBusy($('#login-btn'), async () => {
         const data = await API.post('/auth/doctor/login', { email: $('#e').value.trim(), password: $('#p').value });
         Auth.setSession(data.token, data.user);
         location.href = Auth.safeNext(Auth.homeFor(data.user.role));
       });
-    } catch (ex) { err.textContent = ex.message; err.classList.remove('hidden'); }
+    } catch (ex) { Form.fail(form, ex); }
   });
 
 </script>

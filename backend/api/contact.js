@@ -12,7 +12,7 @@ const STATUSES = ['New', 'Read', 'Replied', 'Archived'];
 const contactSchema = z.object({
   name: z.string().trim().min(2).max(100),
   email: z.string().trim().email().max(150),
-  phone: z.string().trim().regex(/^[0-9+()\-\s]{7,20}$/, 'Enter a valid phone number').optional().nullable().or(z.literal('')),
+  phone: z.string().trim().regex(/^[\d\s+()\-]{7,20}$/, 'Enter a valid phone number').optional().nullable().or(z.literal('')),
   subject: z.string().trim().min(3).max(150),
   message: z.string().trim().min(10).max(2000),
 });

@@ -15,29 +15,31 @@
   <button class="btn" id="new-btn">Admit patient</button></div>
 
 <div class="card">
-  <div class="toolbar"><input class="input search" id="q" type="search" placeholder="Search patient, doctor or department" aria-label="Search admissions"><span class="muted small" id="count"></span></div>
+  <form class="toolbar" role="search" aria-label="Search admissions"><input class="input search" id="q" type="search" placeholder="Search patient, doctor or department" aria-label="Search admissions"><span class="muted small" id="count" aria-live="polite"></span></form>
   <div class="table-wrap"><table class="data"><thead><tr><th>Patient</th><th>Department</th><th>Room and bed</th><th>Doctor</th><th>Type</th><th>Admitted</th><th></th></tr></thead><tbody id="body"></tbody></table></div>
 </div>
-<div class="overlay" id="m-admit"><form class="modal wide" id="f-admit" novalidate>
-  <div class="modal-head"><h3>Admit patient</h3><button type="button" class="btn btn-ghost btn-sm" onclick="Modal.close('m-admit')" aria-label="Close">×</button></div>
+<div class="overlay" id="m-admit"><form class="modal wide" id="f-admit" novalidate aria-labelledby="admit-title">
+  <div class="modal-head"><h3 id="admit-title">Admit patient</h3><button type="button" class="btn btn-ghost btn-sm" onclick="Modal.close('m-admit')" aria-label="Close">×</button></div>
   <div class="modal-body stack"><div id="a-error" class="form-error hidden" role="alert"></div>
+    <p class="req-note">Fields marked <b>*</b> are required.</p>
     <div class="form-grid">
-      <div class="field full"><label for="a-patient">Patient</label><select class="select" id="a-patient" required></select></div>
-      <div class="field"><label for="a-dept">Department</label><select class="select" id="a-dept" required></select></div>
-      <div class="field"><label for="a-doctor">Admitting doctor</label><select class="select" id="a-doctor" required></select></div>
-      <div class="field"><label for="a-room">Room type</label><select class="select" id="a-room"><option>General</option><option>ICU</option><option>Emergency</option><option>Private</option><option>Semi-Private</option><option>Operation</option><option>Recovery</option></select></div>
-      <div class="field"><label for="a-type">Admission type</label><select class="select" id="a-type"><option>Elective</option><option>Emergency</option><option>Transfer</option></select></div>
-      <div class="field full"><label for="a-diag">Diagnosis</label><input class="input" id="a-diag" maxlength="1000" required></div>
-      <div class="field full"><label for="a-notes">Notes</label><input class="input" id="a-notes" maxlength="1000"></div>
+      <div class="field full"><label for="a-patient">Patient</label><select class="select" id="a-patient" name="patient_id" required data-msg="Choose the patient to admit"></select></div>
+      <div class="field"><label for="a-dept">Department</label><select class="select" id="a-dept" name="department_id" required data-msg="Choose a department"></select></div>
+      <div class="field"><label for="a-doctor">Admitting doctor</label><select class="select" id="a-doctor" name="doctor_id" required data-msg="Choose the admitting doctor"></select></div>
+      <div class="field"><label for="a-room">Room type</label><select class="select" id="a-room" name="room_type" required><option>General</option><option>ICU</option><option>Emergency</option><option>Private</option><option>Semi-Private</option><option>Operation</option><option>Recovery</option></select></div>
+      <div class="field"><label for="a-type">Admission type</label><select class="select" id="a-type" name="admission_type" required><option>Elective</option><option>Emergency</option><option>Transfer</option></select></div>
+      <div class="field full"><label for="a-diag">Diagnosis</label><input class="input" id="a-diag" name="diagnosis" maxlength="1000" minlength="3" required placeholder="Reason for admission"></div>
+      <div class="field full"><label for="a-notes">Notes</label><textarea class="textarea" id="a-notes" name="notes" maxlength="1000" rows="2" placeholder="Optional"></textarea></div>
     </div>
     <div class="field"><span class="label">Equipment to reserve (available in this department)</span><div class="chips" id="a-equip"><span class="hint">Choose a department first.</span></div></div>
     <p class="hint">The system picks a free bed in the department and creates the admission bill.</p>
   </div>
   <div class="modal-foot"><button type="button" class="btn btn-secondary" onclick="Modal.close('m-admit')">Cancel</button><button class="btn" id="a-save" type="submit">Admit</button></div>
 </form></div>
-<div class="overlay" id="m-dis"><form class="modal" id="f-dis">
-  <div class="modal-head"><h3>Discharge patient</h3></div>
-  <div class="modal-body stack"><p id="dis-text" class="muted"></p><div class="field"><label for="dis-notes">Discharge notes</label><textarea class="textarea" id="dis-notes" maxlength="1000"></textarea></div></div>
+<div class="overlay" id="m-dis"><form class="modal" id="f-dis" novalidate aria-labelledby="dis-title">
+  <div class="modal-head"><h3 id="dis-title">Discharge patient</h3></div>
+  <div class="modal-body stack"><p id="dis-text" class="muted"></p><div class="field"><label for="dis-notes">Discharge notes</label><textarea class="textarea" id="dis-notes" name="notes" maxlength="1000" rows="3" placeholder="Condition at discharge, follow-up advice"></textarea></div>
+    <div class="field"><label class="check"><input type="checkbox" id="dis-ok" required data-msg="Confirm before discharging"> I confirm the patient is fit to be discharged.</label></div></div>
   <div class="modal-foot"><button type="button" class="btn btn-secondary" onclick="Modal.close('m-dis')">Cancel</button><button class="btn" id="dis-btn" type="submit">Discharge</button></div>
 </form></div>
 </main>
@@ -80,21 +82,20 @@
     const c = e.target.closest('.chip'); if (!c) return; const id = Number(c.dataset.id);
     if (equipIds.has(id)) { equipIds.delete(id); c.classList.remove('active'); } else { equipIds.add(id); c.classList.add('active'); }
   });
-  $('#new-btn').onclick = () => { $('#f-admit').reset(); equipIds.clear(); setHTML('#a-equip', html`<span class="hint">Choose a department first.</span>`); $('#a-error').classList.add('hidden'); Modal.open('m-admit'); };
+  $('#new-btn').onclick = () => { $('#f-admit').reset(); equipIds.clear(); setHTML('#a-equip', html`<span class="hint">Choose a department first.</span>`); Modal.open('m-admit'); };
   $('#f-admit').addEventListener('submit', async (e) => {
-    e.preventDefault(); const err = $('#a-error'); err.classList.add('hidden');
+    e.preventDefault();
     const pid = $('#a-patient').value;
-    if (!pid || !$('#a-dept').value || !$('#a-doctor').value || !$('#a-diag').value.trim()) { err.textContent = 'Choose a patient, department and doctor, and enter a diagnosis.'; err.classList.remove('hidden'); return; }
     try {
       await withBusy($('#a-save'), async () => {
         await API.post(`/patients/${pid}/admit`, { doctor_id: Number($('#a-doctor').value), department_id: Number($('#a-dept').value), room_type: $('#a-room').value, admission_type: $('#a-type').value, diagnosis: $('#a-diag').value.trim(), notes: $('#a-notes').value.trim() || null, equipment_ids: [...equipIds] });
         Toast.success('Patient admitted'); Modal.close('m-admit'); load();
       });
-    } catch (ex) { err.textContent = ex.message.replace(/^NO_BED_AVAILABLE:\s*/, ''); err.classList.remove('hidden'); }
+    } catch (ex) { ex.message = ex.message.replace(/^NO_BED_AVAILABLE:\s*/, ''); Form.fail(e.target, ex); }
   });
   $('#body').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-id]'); if (!b) return;
-    disId = b.dataset.id; $('#dis-text').textContent = `Discharge ${b.dataset.name}? The bed and equipment are released.`; $('#dis-notes').value = ''; Modal.open('m-dis');
+    disId = b.dataset.id; $('#dis-text').textContent = `Discharge ${b.dataset.name}? The bed and equipment are released.`; $('#f-dis').reset(); Modal.open('m-dis');
   });
   $('#f-dis').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -103,7 +104,7 @@
         await API.post(`/patients/admissions/${disId}/discharge`, { notes: $('#dis-notes').value.trim() || null });
         Toast.success('Patient discharged'); Modal.close('m-dis'); load();
       });
-    } catch (ex) { Toast.error(ex.message); }
+    } catch (ex) { Form.fail(e.target, ex); }
   });
 
 </script>

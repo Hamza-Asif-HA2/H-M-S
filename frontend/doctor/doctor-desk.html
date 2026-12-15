@@ -16,12 +16,12 @@
 <div class="grid grid-3" id="tiles"></div>
 <div class="card" style="margin-top:16px" id="tabs">
   <div class="tabs" role="tablist"><button class="tab" role="tab">Appointments</button><button class="tab" role="tab">Admitted patients</button><button class="tab" role="tab">My weekly hours</button></div>
-  <div class="tab-panel"><div class="toolbar"><div class="chips" id="appt-filter"><button class="chip active" data-f="upcoming">Upcoming</button><button class="chip" data-f="today">Today</button><button class="chip" data-f="past">Past</button></div></div>
+  <div class="tab-panel"><div class="toolbar"><div class="chips" id="appt-filter" role="group" aria-label="Appointment filter"><button class="chip active" data-f="upcoming">Upcoming</button><button class="chip" data-f="today">Today</button><button class="chip" data-f="past">Past</button></div></div>
     <div class="table-wrap"><table class="data"><thead><tr><th>Date</th><th>Time</th><th>Patient</th><th>Reason</th><th>Status</th><th></th></tr></thead><tbody id="appts"></tbody></table></div></div>
   <div class="tab-panel"><div class="table-wrap"><table class="data"><thead><tr><th>Patient</th><th>Diagnosis</th><th>Room and bed</th><th>Admitted</th><th></th></tr></thead><tbody id="inpatients"></tbody></table></div></div>
   <div class="tab-panel"><div class="card-pad stack">
-    <form class="row" id="hours-form" style="align-items:flex-end"><div class="field"><label for="h-day">Day</label><select class="select" id="h-day"><option>Monday</option><option>Tuesday</option><option>Wednesday</option><option>Thursday</option><option>Friday</option><option>Saturday</option><option>Sunday</option></select></div>
-      <div class="field"><label for="h-start">From</label><input class="input" id="h-start" type="time" value="09:00"></div><div class="field"><label for="h-end">To</label><input class="input" id="h-end" type="time" value="17:00"></div><button class="btn" type="submit">Add hours</button></form>
+    <form class="row" id="hours-form" novalidate aria-label="Add weekly hours" style="align-items:flex-start"><div class="field"><label for="h-day">Day</label><select class="select" id="h-day" name="day" required><option>Monday</option><option>Tuesday</option><option>Wednesday</option><option>Thursday</option><option>Friday</option><option>Saturday</option><option>Sunday</option></select></div>
+      <div class="field"><label for="h-start">From</label><input class="input" id="h-start" name="start_time" type="time" value="09:00" required></div><div class="field"><label for="h-end">To</label><input class="input" id="h-end" name="end_time" type="time" value="17:00" required data-after="#h-start" data-after-msg="The end time must be after the start time"></div><div class="field"><label aria-hidden="true">&nbsp;</label><button class="btn" type="submit">Add hours</button></div></form>
     <div id="hours"></div></div></div>
 </div>
 </main>
@@ -63,8 +63,7 @@
   });
   $('#hours-form').addEventListener('submit', async (e) => {
     e.preventDefault();
-    if ($('#h-end').value <= $('#h-start').value) { Toast.error('The end time must be after the start time.'); return; }
-    try { await API.post('/doctors/availability', { day: $('#h-day').value, start_time: $('#h-start').value, end_time: $('#h-end').value }); Toast.success('Hours added'); load(); } catch (ex) { Toast.error(ex.message); }
+    try { await API.post('/doctors/availability', { day: $('#h-day').value, start_time: $('#h-start').value, end_time: $('#h-end').value }); Toast.success('Hours added'); load(); } catch (ex) { Form.fail(e.target, ex); }
   });
 
 </script>

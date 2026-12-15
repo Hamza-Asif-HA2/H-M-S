@@ -16,26 +16,27 @@
 
 <div class="grid grid-4" id="tiles"></div>
 <div class="card" style="margin-top:16px">
-  <div class="toolbar">
+  <form class="toolbar" role="search" aria-label="Filter bills">
     <div class="chips" id="type-chips" role="group" aria-label="Billing type"></div>
     <select class="select" id="status" aria-label="Payment status"><option value="">All statuses</option><option>Pending</option><option>Partial</option><option>Paid</option><option>Overdue</option><option>Waived</option></select>
     <input class="input search" id="q" type="search" placeholder="Search patient or bill number" aria-label="Search bills">
-  </div>
+  </form>
   <div class="table-wrap"><table class="data"><thead><tr><th>Bill</th><th>Type</th><th>Patient</th><th>Date</th><th class="num">Total</th><th class="num">Paid</th><th class="num">Balance</th><th>Status</th><th></th></tr></thead><tbody id="body"></tbody></table></div>
 </div>
 
-<div class="overlay" id="m-new"><form class="modal wide" id="f-new" novalidate>
-  <div class="modal-head"><h3>New bill</h3><button type="button" class="btn btn-ghost btn-sm" onclick="Modal.close('m-new')" aria-label="Close">×</button></div>
+<div class="overlay" id="m-new"><form class="modal wide" id="f-new" novalidate aria-labelledby="new-title">
+  <div class="modal-head"><h3 id="new-title">New bill</h3><button type="button" class="btn btn-ghost btn-sm" onclick="Modal.close('m-new')" aria-label="Close">×</button></div>
   <div class="modal-body stack"><div id="n-error" class="form-error hidden" role="alert"></div>
+    <p class="req-note">Fields marked <b>*</b> are required.</p>
     <div class="form-grid">
-      <div class="field"><label for="n-patient">Patient</label><select class="select" id="n-patient" required></select></div>
-      <div class="field"><label for="n-type">Billing type</label><select class="select" id="n-type"><option>Consultation</option><option>Lab</option><option>Procedure</option><option>Emergency</option><option>Pharmacy</option><option>Admission</option></select></div>
-      <div class="field"><label for="n-discount">Discount (PKR)</label><input class="input num" id="n-discount" type="number" min="0" value="0"></div>
-      <div class="field"><label for="n-due">Due in (days)</label><input class="input num" id="n-due" type="number" min="0" value="7"></div>
+      <div class="field"><label for="n-patient">Patient</label><select class="select" id="n-patient" name="patient_id" required data-msg="Choose the patient this bill is for"></select></div>
+      <div class="field"><label for="n-type">Billing type</label><select class="select" id="n-type" name="billing_type" required><option>Consultation</option><option>Lab</option><option>Procedure</option><option>Emergency</option><option>Pharmacy</option><option>Admission</option></select></div>
+      <div class="field"><label for="n-discount">Discount (PKR)</label><input class="input num" id="n-discount" name="discount" type="number" inputmode="decimal" min="0" max="10000000" step="0.01" value="0"></div>
+      <div class="field"><label for="n-due">Due in (days)</label><input class="input num" id="n-due" name="due_days" type="number" inputmode="numeric" min="0" max="365" step="1" value="7" required></div>
     </div>
-    <div class="stack" id="lines"></div>
-    <div class="row-between"><button type="button" class="btn btn-secondary btn-sm" id="add-line">Add line</button><strong class="num" id="n-total"></strong></div>
-    <div class="field"><label for="n-notes">Notes</label><input class="input" id="n-notes" maxlength="500"></div>
+    <fieldset class="fieldset"><legend>Bill items</legend><div class="stack" id="lines"></div>
+    <div class="row-between"><button type="button" class="btn btn-secondary btn-sm" id="add-line">Add line</button><strong class="num" id="n-total"></strong></div></fieldset>
+    <div class="field"><label for="n-notes">Notes</label><textarea class="textarea" id="n-notes" name="notes" maxlength="500" rows="2" placeholder="Optional"></textarea></div>
   </div>
   <div class="modal-foot"><button type="button" class="btn btn-secondary" onclick="Modal.close('m-new')">Cancel</button><button class="btn" id="n-save" type="submit">Create bill</button></div>
 </form></div>
@@ -100,9 +101,9 @@
           ${Number(b.Discount) ? html`<dt>Discount</dt><dd class="num">- ${Fmt.currency(b.Discount)}</dd>` : ''}
           <dt>Total</dt><dd class="num">${Fmt.currency(b.Total_Amount)}</dd><dt>Paid</dt><dd class="num">${Fmt.currency(b.Amount_Paid)}</dd><dt><strong>Balance</strong></dt><dd class="num"><strong>${Fmt.currency(b.Balance)}</strong></dd></dl>
         <div><h3 style="margin-bottom:8px">Payments</h3>${b.payments.length ? b.payments.map((p) => html`<div class="row-between small" style="padding:6px 0;border-top:1px solid var(--line)"><span>${Fmt.dateTime(p.Paid_At)} · ${p.Method}${p.Received_By ? ' · ' + p.Received_By : ''}</span><span class="num">${Fmt.currency(p.Amount)}</span></div>`) : html`<p class="muted small">No payments yet.</p>`}</div>
-        ${open ? html`<form id="pay-form" class="card card-pad stack"><h3>Record a payment</h3><div class="form-grid">
-          <div class="field"><label for="p-amt">Amount (PKR)</label><input class="input num" id="p-amt" type="number" min="1" step="any" max="${b.Balance}" value="${b.Balance}"></div>
-          <div class="field"><label for="p-method">Method</label><select class="select" id="p-method"><option>Cash</option><option>Card</option><option>Online</option><option>Insurance</option></select></div></div>
+        ${open ? html`<form id="pay-form" class="card card-pad stack" novalidate aria-label="Record a payment"><h3>Record a payment</h3><div class="form-grid">
+          <div class="field"><label for="p-amt">Amount (PKR)</label><input class="input num" id="p-amt" name="amount" type="number" inputmode="decimal" required min="0.01" step="0.01" max="${b.Balance}" value="${b.Balance}" data-msg="Enter an amount between 0.01 and ${b.Balance}"></div>
+          <div class="field"><label for="p-method">Method</label><select class="select" id="p-method" name="payment_method" required><option>Cash</option><option>Card</option><option>Online</option><option>Insurance</option></select></div></div>
           <div id="p-error" class="form-error hidden" role="alert"></div><button class="btn" id="p-btn" type="submit">Record payment</button></form>` : ''}`);
       setHTML('#b-foot', html`<button class="btn btn-secondary" id="pdf-btn">${icon('download')} Download PDF</button>${open && b.Payment_Status === 'Pending' ? html`<button class="btn btn-ghost" id="waive-btn">Waive bill</button>` : ''}`);
       Modal.open('m-bill');
@@ -117,13 +118,12 @@
   });
   $('#b-body').addEventListener('submit', async (e) => {
     if (e.target.id !== 'pay-form') return; e.preventDefault();
-    const err = $('#p-error'); err.classList.add('hidden');
     try {
       await withBusy($('#p-btn'), async () => {
         await API.patch(`/billing/${current.Bill_ID}/pay`, { amount: Number($('#p-amt').value), payment_method: $('#p-method').value });
         Toast.success('Payment recorded'); await load(); openBill(current.Bill_ID);
       });
-    } catch (ex) { err.textContent = ex.message; err.classList.remove('hidden'); }
+    } catch (ex) { Form.fail(e.target, ex); }
   });
 
   // ----- new bill -----
@@ -133,13 +133,15 @@
   }
   const CATS = ['Doctor', 'Lab', 'Procedure', 'Equipment', 'Room', 'Medicine', 'Other'];
   const DEFAULT_CAT = { Consultation: 'Doctor', Lab: 'Lab', Procedure: 'Procedure', Emergency: 'Doctor', Pharmacy: 'Medicine', Admission: 'Room' };
+  let lineNo = 0;
   function addLine() {
+    const n = ++lineNo;
     const div = document.createElement('div'); div.className = 'rx-line';
     div.innerHTML = String(html`<div class="form-grid" style="grid-template-columns:1fr 1fr 90px 120px auto;align-items:end">
-      <div class="field"><label>Description</label><input class="input l-desc" maxlength="200"></div>
-      <div class="field"><label>Category</label><select class="select l-cat">${CATS.map((c) => html`<option ${c === DEFAULT_CAT[$('#n-type').value] ? raw('selected') : ''}>${c}</option>`)}</select></div>
-      <div class="field"><label>Qty</label><input class="input num l-qty" type="number" min="1" value="1"></div>
-      <div class="field"><label>Unit price</label><input class="input num l-price" type="number" min="0" step="any" value="0"></div>
+      <div class="field"><label for="l${n}-d">Description</label><input class="input l-desc" id="l${n}-d" name="description" maxlength="200" required placeholder="e.g. Blood test (CBC)"></div>
+      <div class="field"><label for="l${n}-c">Category</label><select class="select l-cat" id="l${n}-c" name="category" required>${CATS.map((c) => html`<option ${c === DEFAULT_CAT[$('#n-type').value] ? raw('selected') : ''}>${c}</option>`)}</select></div>
+      <div class="field"><label for="l${n}-q">Qty</label><input class="input num l-qty" id="l${n}-q" name="quantity" type="number" inputmode="numeric" min="1" max="10000" step="1" value="1" required></div>
+      <div class="field"><label for="l${n}-p">Unit price</label><input class="input num l-price" id="l${n}-p" name="unit_price" type="number" inputmode="decimal" min="0" max="10000000" step="0.01" value="0" required></div>
       <button type="button" class="btn btn-ghost btn-sm l-del" aria-label="Remove line">×</button></div>`);
     $('#lines').appendChild(div);
   }
@@ -150,18 +152,19 @@
   $('#add-line').onclick = () => { addLine(); recalc(); };
   $('#lines').addEventListener('input', recalc); $('#n-discount').addEventListener('input', recalc);
   $('#lines').addEventListener('click', (e) => { const d = e.target.closest('.l-del'); if (d) { d.closest('.rx-line').remove(); recalc(); } });
-  $('#new-btn').onclick = () => { $('#f-new').reset(); $('#lines').innerHTML = ''; $('#n-error').classList.add('hidden'); addLine(); recalc(); Modal.open('m-new'); };
+  $('#new-btn').onclick = () => { $('#f-new').reset(); $('#lines').innerHTML = ''; addLine(); recalc(); Modal.open('m-new'); };
   $('#f-new').addEventListener('submit', async (e) => {
-    e.preventDefault(); const err = $('#n-error'); err.classList.add('hidden');
+    e.preventDefault();
     const items = $$('.rx-line', $('#lines')).map((l) => ({ description: $('.l-desc', l).value.trim(), category: $('.l-cat', l).value, quantity: Number($('.l-qty', l).value), unit_price: Number($('.l-price', l).value) })).filter((i) => i.description);
-    if (!$('#n-patient').value) { err.textContent = 'Choose a patient.'; err.classList.remove('hidden'); return; }
-    if (!items.length) { err.textContent = 'Add at least one line with a description.'; err.classList.remove('hidden'); return; }
+    const sub = items.reduce((a, i) => a + i.quantity * i.unit_price, 0);
+    if (!items.length) return Form.fail(e.target, new Error('Add at least one bill item.'));
+    if (Number($('#n-discount').value || 0) > sub) return Form.fail(e.target, Object.assign(new Error('The discount is more than the bill total.'), { fields: { discount: 'Cannot be more than the items total (' + Fmt.currency(sub) + ')' } }));
     try {
       await withBusy($('#n-save'), async () => {
         const r = await API.post('/billing', { patient_id: Number($('#n-patient').value), billing_type: $('#n-type').value, discount: Number($('#n-discount').value || 0), due_days: Number($('#n-due').value || 7), notes: $('#n-notes').value.trim() || null, items });
         Toast.success(`Bill #${r.bill_id} created`); Modal.close('m-new'); load();
       });
-    } catch (ex) { err.textContent = ex.message; err.classList.remove('hidden'); }
+    } catch (ex) { Form.fail(e.target, ex); }
   });
 
 </script>
