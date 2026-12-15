@@ -2,7 +2,7 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
-const { query } = require('../db');
+const { query, NOW } = require('../db');
 const { SECRET } = require('../middleware/auth');
 const { loginLimiter } = require('../middleware/rateLimit');
 const { handleError, validate, z } = require('../utils/http');
@@ -27,7 +27,7 @@ router.post('/admin/login', validate(adminSchema), async (req, res) => {
     const valid = await bcrypt.compare(password, user ? user.Password_Hash : DUMMY_HASH);
     if (!user || !valid) return res.status(401).json({ error: 'Invalid credentials' });
 
-    await query(`UPDATE Admin_Users SET Last_Login = GETDATE() WHERE Admin_ID = @id`, { id: user.Admin_ID });
+    await query(`UPDATE Admin_Users SET Last_Login = ${NOW} WHERE Admin_ID = @id`, { id: user.Admin_ID });
     const token = jwt.sign(
       { id: user.Admin_ID, username: user.Username, role: user.Role, name: user.Full_Name },
       SECRET, { expiresIn: '8h' });

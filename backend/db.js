@@ -1,147 +1,120 @@
-// db.js — SQL Server connection using mssql
-const sql = require('mssql');
+// db.js — SQLite database layer (built-in node:sqlite, no native modules to install).
+//
+// The rest of the backend talks to the database through:
+//   query(sql, params)        -> { recordset, rowsAffected, insertId }
+//   withTransaction(fn)       -> fn({ q }) runs atomically; throws => rollback
+// Named parameters are written as @name, exactly as before.
+const fs = require('fs');
+const path = require('path');
+const { DatabaseSync } = require('node:sqlite');
 
-function parseBoolean(value, fallback) {
-  if (value === undefined || value === null || value === '') {
-    return fallback;
-  }
+const SCHEMA_FILE = path.join(__dirname, '..', 'database', 'schema.sql');
+const DEFAULT_FILE = path.join(__dirname, '..', 'database', 'hospital.db');
 
-  const normalized = String(value).trim().toLowerCase();
-  if (['1', 'true', 'yes', 'on'].includes(normalized)) {
-    return true;
-  }
+// SQL fragments for "now" (local time) in the formats we store
+const NOW = "strftime('%Y-%m-%dT%H:%M:%S','now','localtime')";
+const TODAY = "date('now','localtime')";
 
-  if (['0', 'false', 'no', 'off'].includes(normalized)) {
-    return false;
-  }
+let db;
 
-  return fallback;
+function dbFile() {
+  return process.env.DB_FILE || DEFAULT_FILE;
 }
 
-// Accept host, host:port, host,port, or named instances like localhost\SQLEXPRESS.
-function parseServerAndPort(serverValue) {
-  const rawServer = (serverValue || 'localhost').trim();
-  const hasCommaPort = rawServer.includes(',');
-  const hasColonPort = !hasCommaPort && rawServer.includes(':') && !rawServer.includes('://');
+function open(file = dbFile()) {
+  if (file !== ':memory:') fs.mkdirSync(path.dirname(path.resolve(file)), { recursive: true });
+  const conn = new DatabaseSync(file);
+  conn.exec('PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;');
+  return conn;
+}
 
-  let server = rawServer;
-  let portText;
+function getDb() {
+  if (!db) db = open();
+  return db;
+}
 
-  if (hasCommaPort) {
-    [server, portText] = rawServer.split(',', 2);
-  } else if (hasColonPort) {
-    [server, portText] = rawServer.split(':', 2);
+function hasSchema(conn = getDb()) {
+  return !!conn.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='Admin_Users'").get();
+}
+
+function applySchema(conn = getDb()) {
+  conn.exec(fs.readFileSync(SCHEMA_FILE, 'utf8'));
+}
+
+function close() {
+  if (db) { db.close(); db = undefined; }
+}
+
+// node:sqlite throws on unknown named parameters and on undefined/boolean values.
+function bind(text, params) {
+  const out = {};
+  const used = new Set((text.match(/@\w+/g) || []).map((s) => s.slice(1)));
+  for (const key of used) {
+    let v = params[key];
+    if (v === undefined) v = null;
+    else if (typeof v === 'boolean') v = v ? 1 : 0;
+    else if (v instanceof Date) v = v.toISOString().slice(0, 19);
+    out[key] = v;
   }
-
-  const trimmedServer = server.trim();
-  const parsedPort = portText ? Number.parseInt(portText, 10) : undefined;
-  const hasNamedInstance = trimmedServer.includes('\\');
-  const defaultPort = process.env.DB_PORT
-    ? Number.parseInt(process.env.DB_PORT, 10)
-    : (!hasNamedInstance ? 1433 : undefined);
-  const port = Number.isInteger(parsedPort) ? parsedPort : defaultPort;
-
-  return {
-    server: trimmedServer,
-    port: Number.isInteger(port) ? port : undefined,
-  };
+  return out;
 }
 
-function buildConfig() {
-  const { server, port } = parseServerAndPort(process.env.DB_SERVER);
-  const isAzureSql = /\.database\.windows\.net$/i.test(server);
-  const encrypt = parseBoolean(process.env.DB_ENCRYPT, isAzureSql);
-  const trustServerCertificate = parseBoolean(
-    process.env.DB_TRUST_SERVER_CERTIFICATE,
-    !encrypt
-  );
-
-  return {
-    user: process.env.DB_USER,
-    password: process.env.DB_PASSWORD,
-    server,
-    ...(port ? { port } : {}),
-    database: process.env.DB_NAME || 'HospitalDB',
-    options: {
-      encrypt,
-      trustServerCertificate,
-      enableArithAbort: true,
-    },
-    pool: {
-      max: 10,
-      min: 0,
-      idleTimeoutMillis: 30000,
-    },
-  };
-}
-
-const config = buildConfig();
-
-let pool;
-
-async function getPool() {
-  if (!pool) {
-    pool = await sql.connect(config);
-    console.log('✅ Connected to SQL Server');
-  } 
-  return pool;
-}
-
-async function query(queryStr, params = {}) {
-  const p = await getPool();
-  const request = p.request();
-  // Bind parameters
-  for (const [key, val] of Object.entries(params)) {
-    request.input(key, val);
-  }
+function run(conn, text, params = {}) {
+  const stmt = conn.prepare(text);
+  const args = bind(text, params);
   try {
-    return await request.query(queryStr);
+    if (stmt.columns().length > 0) {
+      const recordset = stmt.all(args).map((r) => ({ ...r }));
+      return { recordset, recordsets: [recordset], rowsAffected: [recordset.length] };
+    }
+    const info = stmt.run(args);
+    return {
+      recordset: [], recordsets: [[]],
+      rowsAffected: [Number(info.changes)],
+      insertId: Number(info.lastInsertRowid),
+    };
   } catch (err) {
-    console.error('SQL Query Error:', err.message);
-    console.error('Query:', queryStr);
+    if (process.env.NODE_ENV !== 'test') {
+      console.error('SQL Error:', err.message);
+      console.error('Query:', text.trim().slice(0, 300));
+    }
     throw err;
   }
 }
 
-async function execProc(procName, params = {}) {
-  const p = await getPool();
-  const request = p.request();
-  for (const [key, val] of Object.entries(params)) {
-    request.input(key, val);
-  }
-  try {
-    return await request.execute(procName);
-  } catch (err) {
-    console.error('SQL ExecProc Error:', err.message);
-    console.error('Proc:', procName);
-    throw err;
-  }
+async function query(text, params = {}) {
+  return run(getDb(), text, params);
 }
 
-// Run fn(tx) inside a SQL transaction. fn receives a helper `q(text, params)` bound to the transaction.
-async function withTransaction(fn) {
-  const p = await getPool();
-  const tx = new sql.Transaction(p);
-  await tx.begin();
-  const q = async (text, params = {}) => {
-    const request = new sql.Request(tx);
-    for (const [key, val] of Object.entries(params)) request.input(key, val);
-    return request.query(text);
-  };
-  const proc = async (name, inputs = {}, outputs = {}) => {
-    const request = new sql.Request(tx);
-    for (const [key, [type, val]] of Object.entries(inputs)) request.input(key, type, val);
-    for (const [key, type] of Object.entries(outputs)) request.output(key, type);
-    return request.execute(name);
-  };
-  try {
-    const result = await fn({ q, proc, tx });
-    await tx.commit();
-    return result;
-  } catch (err) {
-    try { await tx.rollback(); } catch (_) { /* already rolled back */ }
-    throw err;
-  }
+// Transactions are serialised: the connection is shared, so only one may be open at a time.
+let txQueue = Promise.resolve();
+function withTransaction(fn) {
+  const job = txQueue.then(async () => {
+    const conn = getDb();
+    conn.exec('BEGIN IMMEDIATE');
+    const q = async (text, params = {}) => run(conn, text, params);
+    try {
+      const result = await fn({ q });
+      conn.exec('COMMIT');
+      return result;
+    } catch (err) {
+      try { conn.exec('ROLLBACK'); } catch (_) { /* nothing open */ }
+      throw err;
+    }
+  });
+  txQueue = job.catch(() => {});
+  return job;
 }
 
-module.exports = { sql, getPool, query, execProc, withTransaction, buildConfig };
+// Make the database ready for use: create tables on a brand-new file and seed it with demo data.
+async function ensureReady() {
+  const conn = getDb();
+  if (!hasSchema(conn)) {
+    applySchema(conn);
+    const { seed } = require('../scripts/seed-hms');
+    await seed({ quiet: process.env.NODE_ENV === 'test' });
+  }
+  return conn;
+}
+
+module.exports = { query, withTransaction, getDb, open, applySchema, hasSchema, ensureReady, close, NOW, TODAY, dbFile };

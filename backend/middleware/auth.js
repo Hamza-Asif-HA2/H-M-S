@@ -1,9 +1,15 @@
 // middleware/auth.js — JWT authentication and role-based authorization
 const jwt = require('jsonwebtoken');
 
-const SECRET = process.env.JWT_SECRET;
+let SECRET = process.env.JWT_SECRET;
 if (!SECRET || SECRET.length < 16) {
-  throw new Error('JWT_SECRET is missing or too short (min 16 chars). Set it in .env before starting the server.');
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('JWT_SECRET is missing or too short (min 16 chars). Set it as an environment variable.');
+  }
+  // Local development: use a random secret so `npm start` works with no setup.
+  // Everyone is logged out when the server restarts; set JWT_SECRET in .env to keep sessions.
+  SECRET = require('crypto').randomBytes(32).toString('hex');
+  console.warn('JWT_SECRET is not set: using a temporary secret (logins reset on restart).');
 }
 
 const ADMIN_ROLES = ['Super Admin', 'Admin'];

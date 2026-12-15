@@ -1,15 +1,15 @@
 // api/resources.js — rooms, beds, equipment, departments and occupancy dashboard
 const express = require('express');
-const { query, getPool, sql, withTransaction } = require('../db');
+const { query, withTransaction, NOW, TODAY } = require('../db');
 const { authMiddleware, staffOnly, staffOrDoctor, adminOnly } = require('../middleware/auth');
-const { handleError, numericParams, validate, z } = require('../utils/http');
+const { httpError, handleError, numericParams, validate, z } = require('../utils/http');
 const router = express.Router();
 
 numericParams(router, 'id', 'admissionId');
 
 const roomSchema = z.object({
   room_number: z.string().trim().min(1).max(20),
-  room_type: z.string().trim().min(1).max(50),
+  room_type: z.enum(['General', 'ICU', 'Emergency', 'Private', 'Semi-Private', 'Operation', 'Recovery'], { message: 'Choose a room type' }),
   department_id: z.coerce.number().int().positive().optional(),
   floor: z.coerce.number().int().min(0).max(50).optional().nullable(),
   total_beds: z.coerce.number().int().min(1).max(50),
@@ -18,16 +18,16 @@ const roomSchema = z.object({
 });
 const bedSchema = z.object({
   bed_number: z.string().trim().min(1).max(20),
-  bed_type: z.string().trim().min(1).max(50),
+  bed_type: z.enum(['Standard', 'ICU', 'Pediatric', 'Bariatric', 'Electric'], { message: 'Choose a bed type' }),
   room_id: z.coerce.number().int().positive().optional(),
-  status: z.string().trim().max(20).optional(),
+  status: z.enum(['Available', 'Occupied', 'Maintenance', 'Reserved']).optional(),
 });
 const equipmentSchema = z.object({
   name: z.string().trim().min(1).max(100),
   equipment_type: z.string().trim().min(1).max(100),
   serial_number: z.string().trim().max(100).optional().nullable().or(z.literal('')),
   department_id: z.coerce.number().int().positive().optional().nullable(),
-  purchase_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable().or(z.literal('')),
+  purchase_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter a valid date').optional().nullable().or(z.literal('')),
   status: z.enum(['Available','In-Use','Maintenance','Retired']).optional(),
   notes: z.string().trim().max(500).optional().nullable().or(z.literal('')),
 });
@@ -40,14 +40,26 @@ const assignSchema = z.object({
 // GET occupancy dashboard
 router.get('/dashboard', authMiddleware, staffOrDoctor, async (req, res) => {
   try {
-    const pool = await getPool();
-    const request = pool.request();
-    const result = await request.execute('sp_GetOccupancyDashboard');
+    const occupancy = await query(`
+      SELECT d.Name AS Department, COUNT(b.Bed_ID) AS Total_Beds,
+             SUM(CASE WHEN b.Status = 'Occupied' THEN 1 ELSE 0 END) AS Occupied_Beds,
+             SUM(CASE WHEN b.Status = 'Available' THEN 1 ELSE 0 END) AS Available_Beds,
+             ROUND(SUM(CASE WHEN b.Status = 'Occupied' THEN 1.0 ELSE 0 END) / COUNT(b.Bed_ID) * 100, 2) AS Occupancy_Rate
+      FROM Departments d JOIN Rooms r ON d.Department_ID = r.Department_ID JOIN Beds b ON r.Room_ID = b.Room_ID
+      GROUP BY d.Department_ID, d.Name`);
+    const equipment = await query(`
+      SELECT Equipment_Type, COUNT(*) AS Total,
+             SUM(CASE WHEN Status = 'Available' THEN 1 ELSE 0 END) AS Available,
+             SUM(CASE WHEN Status = 'In-Use' THEN 1 ELSE 0 END) AS In_Use,
+             SUM(CASE WHEN Status = 'Maintenance' THEN 1 ELSE 0 END) AS Maintenance
+      FROM Equipment GROUP BY Equipment_Type`);
+    const today = await query(`SELECT COUNT(*) AS n FROM Appointments WHERE Appointment_Date = ${TODAY} AND Status = 'Scheduled'`);
+    const active = await query(`SELECT COUNT(*) AS n FROM Patient_Admissions WHERE Status = 'Admitted'`);
     res.json({
-      department_occupancy: result.recordsets[0],
-      equipment_summary: result.recordsets[1],
-      todays_appointments: result.recordsets[2]?.[0]?.Todays_Appointments,
-      active_admissions: result.recordsets[3]?.[0]?.Active_Admissions,
+      department_occupancy: occupancy.recordset,
+      equipment_summary: equipment.recordset,
+      todays_appointments: today.recordset[0].n,
+      active_admissions: active.recordset[0].n,
     });
   } catch (err) { handleError(res, err); }
 });
@@ -119,22 +131,15 @@ router.post('/equipment/assign', authMiddleware, staffOnly, validate(assignSchem
     await withTransaction(async ({ q }) => {
       for (const eqId of equipment_ids) {
         const claimed = await q(
-          `UPDATE Equipment SET Status = 'In-Use' OUTPUT INSERTED.Equipment_ID
-           WHERE Equipment_ID = @eid AND Status = 'Available'`, { eid: eqId });
-        if (!claimed.recordset.length) {
-          const err = new Error(`Equipment ${eqId} is not available`);
-          err.status = 409;
-          throw err;
-        }
+          `UPDATE Equipment SET Status = 'In-Use'
+           WHERE Equipment_ID = @eid AND Status = 'Available' RETURNING Equipment_ID`, { eid: eqId });
+        if (!claimed.recordset.length) throw httpError(409, `Equipment ${eqId} is not available`);
         await q(`INSERT INTO Patient_Assignments (Admission_ID, Equipment_ID, Assigned_By, Notes)
                  VALUES (@aid, @eid, NULL, @notes)`, { aid: admission_id, eid: eqId, notes: notes || null });
       }
     });
     res.json({ success: true });
-  } catch (err) {
-    if (err.status === 409) return res.status(409).json({ error: err.message });
-    handleError(res, err);
-  }
+  } catch (err) { handleError(res, err); }
 });
 
 // POST release equipment from an admission (on discharge)
@@ -144,7 +149,7 @@ router.post('/equipment/release/:admissionId', authMiddleware, staffOnly, async 
       await q(`UPDATE Equipment SET Status = 'Available'
                WHERE Equipment_ID IN (SELECT Equipment_ID FROM Patient_Assignments
                                       WHERE Admission_ID = @aid AND Released_At IS NULL)`, { aid: req.params.admissionId });
-      await q(`UPDATE Patient_Assignments SET Released_At = GETDATE()
+      await q(`UPDATE Patient_Assignments SET Released_At = ${NOW}
                WHERE Admission_ID = @aid AND Released_At IS NULL`, { aid: req.params.admissionId });
     });
     res.json({ success: true });
@@ -161,8 +166,8 @@ router.post('/rooms', authMiddleware, staffOnly, validate(roomSchema), async (re
   try {
     const result = await query(`
       INSERT INTO Rooms (Room_Number, Room_Type, Department_ID, Floor, Total_Beds, Daily_Rate, Occupied_Beds, Is_Operational)
-      OUTPUT INSERTED.Room_ID, INSERTED.Room_Number
       VALUES (@rn, @rt, @dept, @floor, @tb, @dr, 0, 1)
+      RETURNING Room_ID, Room_Number
     `, { rn: room_number, rt: room_type, dept: department_id, floor: floor||null, tb: total_beds, dr: daily_rate||0 });
     res.status(201).json(result.recordset[0]);
   } catch (err) { handleError(res, err); }
@@ -214,8 +219,8 @@ router.post('/beds', authMiddleware, staffOnly, validate(bedSchema), async (req,
   try {
     const result = await query(`
       INSERT INTO Beds (Bed_Number, Bed_Type, Room_ID, Status, Last_Sanitized)
-      OUTPUT INSERTED.Bed_ID, INSERTED.Bed_Number
-      VALUES (@bn, @bt, @rid, 'Available', GETDATE())
+      VALUES (@bn, @bt, @rid, 'Available', ${NOW})
+      RETURNING Bed_ID, Bed_Number
     `, { bn: bed_number, bt: bed_type, rid: room_id });
     res.status(201).json(result.recordset[0]);
   } catch (err) { handleError(res, err); }
@@ -227,7 +232,7 @@ router.put('/beds/:id', authMiddleware, staffOnly, validate(bedSchema.partial())
   try {
     await query(`
       UPDATE Beds
-      SET Bed_Number=@bn, Bed_Type=@bt, Status=@s
+      SET Bed_Number=COALESCE(@bn,Bed_Number), Bed_Type=COALESCE(@bt,Bed_Type), Status=COALESCE(@s,Status)
       WHERE Bed_ID=@id
     `, { bn: bed_number, bt: bed_type, s: status, id: req.params.id });
     res.json({ success: true });
@@ -252,8 +257,8 @@ router.post('/equipment', authMiddleware, staffOnly, validate(equipmentSchema), 
   try {
     const result = await query(`
       INSERT INTO Equipment (Name, Equipment_Type, Serial_Number, Department_ID, Status, Purchase_Date, Notes)
-      OUTPUT INSERTED.Equipment_ID, INSERTED.Name
       VALUES (@name, @et, @sn, @dept, 'Available', @pd, @notes)
+      RETURNING Equipment_ID, Name
     `, { name, et: equipment_type, sn: serial_number||null, dept: department_id||null, pd: purchase_date||null, notes: notes||null });
     res.status(201).json(result.recordset[0]);
   } catch (err) { handleError(res, err); }
@@ -265,7 +270,7 @@ router.put('/equipment/:id', authMiddleware, staffOnly, validate(equipmentSchema
   try {
     await query(`
       UPDATE Equipment
-      SET Name=@name, Equipment_Type=@et, Serial_Number=@sn, Department_ID=@dept, Status=@s, Notes=@notes
+      SET Name=@name, Equipment_Type=@et, Serial_Number=@sn, Department_ID=@dept, Status=COALESCE(@s,Status), Notes=@notes
       WHERE Equipment_ID=@id
     `, { name, et: equipment_type, sn: serial_number||null, dept: department_id||null, s: status, notes: notes||null, id: req.params.id });
     res.json({ success: true });

@@ -1,12 +1,11 @@
+// scripts/seed-hms.js — fill the SQLite database with demo data.
+//   npm run seed        wipes the demo tables and re-creates the sample hospital
+// Also used automatically the first time the server starts on an empty database.
 const path = require('path');
-const dotenv = require('dotenv');
+require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
 const bcrypt = require('bcryptjs');
-const sql = require('mssql');
-const { buildConfig } = require('../backend/db');
-
-dotenv.config({ path: path.join(__dirname, '..', '.env') });
-
-const cfg = buildConfig();
+const db = require('../backend/db');
+const hospital = require('../backend/services/hospital');
 
 const departments = [
   { name: 'Emergency', floor: 1, description: '24/7 emergency and trauma care' },
@@ -58,337 +57,197 @@ const equipment = [
   { name: 'Infusion Pump A', type: 'Infusion Pump', serial: 'INF-001', department: 'General Medicine' },
 ];
 
-const extraStaff = [
+const staff = [
+  { username: 'admin', fullName: 'System Administrator', role: 'Super Admin', email: 'admin@hospital.com', password: 'Admin@12345' },
   { username: 'reception', fullName: 'Front Desk Staff', role: 'Receptionist', email: 'reception@hospital.com', password: 'Reception@123' },
   { username: 'finance', fullName: 'Finance Manager', role: 'Finance', email: 'finance@hospital.com', password: 'Finance@123' },
 ];
 
-const adminUser = {
-  username: 'admin',
-  fullName: 'System Administrator',
-  role: 'Super Admin',
-  email: 'admin@hospital.com',
-  password: 'Admin@12345',
+const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
+const availability = {
+  'Dr. Ahmed Raza': { days: WEEKDAYS, start: '08:00:00', end: '16:00:00' },
+  'Dr. Sara Khan': { days: WEEKDAYS, start: '09:00:00', end: '17:00:00' },
+  'Dr. Bilal Hussain': { days: WEEKDAYS, start: '10:00:00', end: '18:00:00' },
+  'Dr. Fatima Malik': { days: ['Monday', 'Wednesday', 'Friday'], start: '08:00:00', end: '14:00:00' },
+  'Dr. Usman Tariq': { days: ['Tuesday', 'Thursday', 'Saturday'], start: '08:00:00', end: '16:00:00' },
 };
 
-const doctorAvailabilities = [
-  { doctor: 'Dr. Ahmed Raza', days: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'], start: '08:00:00', end: '16:00:00' },
-  { doctor: 'Dr. Sara Khan', days: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'], start: '09:00:00', end: '17:00:00' },
-  { doctor: 'Dr. Bilal Hussain', days: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'], start: '10:00:00', end: '18:00:00' },
-  { doctor: 'Dr. Fatima Malik', days: ['Monday', 'Wednesday', 'Friday'], start: '08:00:00', end: '14:00:00' },
-  { doctor: 'Dr. Usman Tariq', days: ['Tuesday', 'Thursday', 'Saturday'], start: '08:00:00', end: '16:00:00' },
+const demoPrescriptions = [
+  { patient: 'Ayesha Nadeem', doctor: 'Dr. Sara Khan', notes: 'Post-ICU care', items: [
+    { medicine: 'Augmentin', dosage: '1 tablet', frequency: 'Twice daily', duration: '7 days', quantity: 14, instructions: 'After meals' },
+    { medicine: 'Panadol', dosage: '1 tablet', frequency: 'When needed', duration: '5 days', quantity: 10, instructions: 'Max 4 per day' },
+    { medicine: 'Ventolin', dosage: '2 puffs', frequency: 'Every 6 hours', duration: '14 days', quantity: 1, instructions: 'Rinse mouth after use' },
+  ] },
+  { patient: 'Tariq Mehmood', doctor: 'Dr. Bilal Hussain', notes: 'Cardiac follow-up', items: [
+    { medicine: 'Lipitor', dosage: '1 tablet', frequency: 'Once at night', duration: '30 days', quantity: 30, instructions: '' },
+    { medicine: 'Ascard', dosage: '1 tablet', frequency: 'Once daily', duration: '30 days', quantity: 30, instructions: 'After breakfast' },
+    { medicine: 'Concor', dosage: '1 tablet', frequency: 'Once daily', duration: '30 days', quantity: 30, instructions: '' },
+  ] },
 ];
 
-const appointmentSeeds = [
-  { patient: 'Muhammad Ali Raza', doctor: 'Dr. Ahmed Raza', date: '2026-05-20', start: '09:00:00', end: '09:30:00', type: 'Consultation', reason: 'Fever and cough' },
-  { patient: 'Ayesha Nadeem', doctor: 'Dr. Sara Khan', date: '2026-05-21', start: '10:00:00', end: '10:30:00', type: 'Follow-Up', reason: 'Post-ICU check' },
-  { patient: 'Tariq Mehmood', doctor: 'Dr. Bilal Hussain', date: '2026-05-22', start: '11:00:00', end: '11:30:00', type: 'Consultation', reason: 'Chest pain' },
+const history = [
+  { patient: 'Tariq Mehmood', doctor: 'Dr. Bilal Hussain', diagnosis: 'Hypertension', treatment: 'Lifestyle changes and beta blocker', allergies: 'Penicillin', chronic: 'Hypertension', notes: 'Review blood pressure in 4 weeks.' },
+  { patient: 'Ayesha Nadeem', doctor: 'Dr. Sara Khan', diagnosis: 'Acute respiratory failure', treatment: 'Ventilator support, antibiotics', allergies: 'None known', chronic: 'Asthma', notes: 'Weaned off ventilator on day 3.' },
+  { patient: 'Muhammad Ali Raza', doctor: 'Dr. Usman Tariq', diagnosis: 'Seasonal flu', treatment: 'Rest, fluids, paracetamol', allergies: 'None known', chronic: '', notes: '' },
 ];
 
-async function getId(pool, table, idColumn, nameColumn, value) {
-  const result = await pool.request()
-    .input('v', sql.NVarChar, value)
-    .query(`SELECT TOP 1 ${idColumn} AS id FROM ${table} WHERE ${nameColumn} = @v`);
-  if (!result.recordset.length) throw new Error(`Missing ${table}.${nameColumn} = ${value}`);
-  return result.recordset[0].id;
+const messages = [
+  { name: 'Hira Anwar', email: 'hira.anwar@email.com', phone: '0301-5550101', subject: 'Visiting hours for the ICU', message: 'Could you please tell me the visiting hours for the ICU on weekends? My father was admitted yesterday.', status: 'New' },
+  { name: 'Bilal Sheikh', email: 'bilal.sheikh@email.com', phone: '', subject: 'Request for a copy of my lab report', message: 'I had blood tests done last week and would like a printed copy of the report. How can I collect it?', status: 'Read' },
+];
+
+const addDays = (n) => {
+  const d = new Date();
+  d.setDate(d.getDate() + n);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+const appointments = [
+  { patient: 'Muhammad Ali Raza', doctor: 'Dr. Ahmed Raza', date: addDays(0), start: '09:00:00', end: '09:30:00', type: 'Consultation', reason: 'Fever and cough' },
+  { patient: 'Ayesha Nadeem', doctor: 'Dr. Sara Khan', date: addDays(1), start: '10:00:00', end: '10:30:00', type: 'Follow-Up', reason: 'Post-ICU check' },
+  { patient: 'Tariq Mehmood', doctor: 'Dr. Bilal Hussain', date: addDays(2), start: '11:00:00', end: '11:30:00', type: 'Consultation', reason: 'Chest pain' },
+];
+
+const WIPE = ['Contact_Messages', 'Payments', 'Bill_Items', 'Billing', 'Prescription_Items', 'Prescriptions', 'Patient_Assignments',
+  'Appointments', 'Doctor_Availability', 'Patient_Admissions', 'Medical_History', 'Equipment', 'Beds', 'Rooms', 'Doctors',
+  'Admin_Users', 'Patients', 'Departments', 'Audit_Log'];
+
+async function seed({ quiet = false } = {}) {
+  const log = quiet ? () => {} : console.log;
+  const conn = db.getDb();
+  if (!db.hasSchema(conn)) db.applySchema(conn);
+
+  await db.withTransaction(async ({ q }) => {
+    conn.exec('PRAGMA defer_foreign_keys = ON');
+    for (const t of WIPE) await q(`DELETE FROM ${t}`);
+    conn.exec(`DELETE FROM sqlite_sequence WHERE name IN (${WIPE.map((t) => `'${t}'`).join(',')})`);
+    conn.exec("INSERT INTO sqlite_sequence (name, seq) VALUES ('Patients', 999)");
+
+    const id = async (sql, params) => (await q(sql, params)).recordset[0]?.id;
+    const deptIds = {};
+    for (const d of departments) {
+      deptIds[d.name] = (await q('INSERT INTO Departments (Name, Floor, Description) VALUES (@n, @f, @d)', { n: d.name, f: d.floor, d: d.description })).insertId;
+    }
+
+    const doctorIds = {};
+    for (const d of doctors) {
+      doctorIds[d.name] = (await q(`
+        INSERT INTO Doctors (Full_Name, Specialization, Department_ID, Phone, Email, License_Number, Password_Hash)
+        VALUES (@n, @s, @dept, @p, @e, @l, @h)`,
+      { n: d.name, s: d.specialization, dept: deptIds[d.department], p: d.phone, e: d.email, l: d.license, h: await bcrypt.hash(d.password, 10) })).insertId;
+    }
+
+    const patientIds = {};
+    for (const p of patients) {
+      patientIds[p.name] = (await q(`
+        INSERT INTO Patients (Full_Name, Date_Of_Birth, Gender, Blood_Group, Phone, Email, Address,
+          Emergency_Contact_Name, Emergency_Contact_Phone, Portal_PIN_Hash)
+        VALUES (@n, @dob, @g, @b, @ph, @e, @a, @cn, @cp, @pin)`,
+      { n: p.name, dob: p.dob, g: p.gender, b: p.blood, ph: p.phone, e: p.email, a: p.address, cn: p.contactName, cp: p.contactPhone, pin: await bcrypt.hash(p.pin, 10) })).insertId;
+    }
+
+    for (const r of rooms) {
+      const roomId = (await q(`
+        INSERT INTO Rooms (Room_Number, Room_Type, Department_ID, Floor, Total_Beds, Daily_Rate)
+        VALUES (@n, @t, @d, @f, @b, @r)`,
+      { n: r.number, t: r.type, d: deptIds[r.department], f: r.floor, b: r.beds, r: r.rate })).insertId;
+      for (let i = 1; i <= r.beds; i += 1) {
+        await q('INSERT INTO Beds (Bed_Number, Room_ID, Bed_Type) VALUES (@n, @r, @t)',
+          { n: `${r.number}-${i}`, r: roomId, t: r.type === 'ICU' ? 'ICU' : 'Standard' });
+      }
+    }
+
+    for (const e of equipment) {
+      await q(`INSERT INTO Equipment (Name, Equipment_Type, Serial_Number, Department_ID, Purchase_Date)
+               VALUES (@n, @t, @s, @d, date('now','localtime'))`, { n: e.name, t: e.type, s: e.serial, d: deptIds[e.department] });
+    }
+
+    for (const s of staff) {
+      await q('INSERT INTO Admin_Users (Username, Password_Hash, Full_Name, Role, Email) VALUES (@u, @h, @n, @r, @e)',
+        { u: s.username, h: await bcrypt.hash(s.password, 10), n: s.fullName, r: s.role, e: s.email });
+    }
+
+    for (const d of doctors) {
+      const sched = availability[d.name];
+      for (const day of sched.days) {
+        await q('INSERT INTO Doctor_Availability (Doctor_ID, Day_Of_Week, Start_Time, End_Time) VALUES (@d, @day, @s, @e)',
+          { d: doctorIds[d.name], day, s: sched.start, e: sched.end });
+      }
+    }
+
+    for (const a of appointments) {
+      await q(`INSERT INTO Appointments (Patient_ID, Doctor_ID, Appointment_Date, Start_Time, End_Time, Type, Reason)
+               VALUES (@p, @d, @date, @s, @e, @t, @r)`,
+      { p: patientIds[a.patient], d: doctorIds[a.doctor], date: a.date, s: a.start, e: a.end, t: a.type, r: a.reason });
+    }
+
+    // Admissions go through the same service the API uses (bed pick, triggers, first bill)
+    const admissions = [
+      { patient: 'Ayesha Nadeem', doctor: 'Dr. Sara Khan', department: 'ICU', roomType: 'ICU', admissionType: 'Emergency', diagnosis: 'Respiratory failure', notes: 'Seeded ICU admission' },
+      { patient: 'Noor Fatima', doctor: 'Dr. Usman Tariq', department: 'General Medicine', roomType: 'General', admissionType: 'Transfer', diagnosis: 'Chemotherapy session', notes: 'Seeded general medicine admission' },
+    ];
+    for (const a of admissions) {
+      const admissionId = await hospital.admitPatient(q, {
+        patientId: patientIds[a.patient], doctorId: doctorIds[a.doctor], departmentId: deptIds[a.department],
+        roomType: a.roomType, admissionType: a.admissionType, diagnosis: a.diagnosis, notes: a.notes,
+      });
+      if (a.department !== 'ICU') {
+        const pump = await id("SELECT Equipment_ID AS id FROM Equipment WHERE Name='Infusion Pump A'");
+        await q(`INSERT INTO Patient_Assignments (Admission_ID, Equipment_ID, Assigned_By, Notes) VALUES (@a, @e, @d, 'Seeded equipment requirement')`,
+          { a: admissionId, e: pump, d: doctorIds[a.doctor] });
+        await q(`UPDATE Equipment SET Status='In-Use' WHERE Equipment_ID=@e`, { e: pump });
+      }
+      await hospital.generateBill(q, admissionId);
+    }
+
+    for (const rx of demoPrescriptions) {
+      const pid = patientIds[rx.patient];
+      const rxId = (await q(`INSERT INTO Prescriptions (Patient_ID, Doctor_ID, Expiry_Date, Notes)
+                             VALUES (@p, @d, date('now','localtime','+30 day'), @n)`, { p: pid, d: doctorIds[rx.doctor], n: rx.notes })).insertId;
+      const lines = [];
+      let total = 0;
+      for (const it of rx.items) {
+        const med = (await q('SELECT Medicine_ID, Name, Strength, Unit_Price FROM Medicines WHERE Name=@n', { n: it.medicine })).recordset[0];
+        const name = `${med.Name} ${med.Strength || ''}`.trim();
+        total += med.Unit_Price * it.quantity;
+        lines.push({ name, qty: it.quantity, price: med.Unit_Price });
+        await q(`INSERT INTO Prescription_Items (Prescription_ID, Medicine_ID, Medicine_Name, Dosage, Frequency, Duration, Instructions, Quantity, Unit_Price)
+                 VALUES (@r, @m, @n, @d, @f, @du, @i, @q, @p)`,
+        { r: rxId, m: med.Medicine_ID, n: name, d: it.dosage, f: it.frequency, du: it.duration, i: it.instructions || null, q: it.quantity, p: med.Unit_Price });
+      }
+      const billId = (await q(`INSERT INTO Billing (Patient_ID, Prescription_ID, Billing_Type, Due_Date, Medicine_Charges, Notes)
+                               VALUES (@p, @r, 'Pharmacy', date('now','localtime','+7 day'), @t, 'Pharmacy bill for prescription')`, { p: pid, r: rxId, t: total })).insertId;
+      for (const l of lines) {
+        await q(`INSERT INTO Bill_Items (Bill_ID, Category, Description, Quantity, Unit_Price) VALUES (@b, 'Medicine', @d, @q, @p)`,
+          { b: billId, d: l.name, q: l.qty, p: l.price });
+      }
+    }
+
+    const paidBill = (await q(`INSERT INTO Billing (Patient_ID, Billing_Type, Due_Date, Doctor_Charges, Amount_Paid, Payment_Method, Payment_Status, Notes)
+      VALUES (@p, 'Consultation', date('now','localtime','+7 day'), 1500, 1500, 'Cash', 'Paid', 'General consultation')`, { p: patientIds['Muhammad Ali Raza'] })).insertId;
+    await q(`INSERT INTO Bill_Items (Bill_ID, Category, Description, Quantity, Unit_Price) VALUES (@b, 'Doctor', 'Consultation fee', 1, 1500)`, { b: paidBill });
+    await q(`INSERT INTO Payments (Bill_ID, Amount, Method, Received_By) VALUES (@b, 1500, 'Cash', 'Front Desk')`, { b: paidBill });
+
+    for (const h of history) {
+      await q(`INSERT INTO Medical_History (Patient_ID, Doctor_ID, Diagnosis, Treatment, Allergies, Chronic_Conditions, Notes)
+               VALUES (@p, @d, @di, @t, @a, @c, @n)`,
+      { p: patientIds[h.patient], d: doctorIds[h.doctor], di: h.diagnosis, t: h.treatment, a: h.allergies, c: h.chronic || null, n: h.notes || null });
+    }
+
+    for (const m of messages) {
+      await q('INSERT INTO Contact_Messages (Name, Email, Phone, Subject, Message, Status) VALUES (@n, @e, @p, @s, @m, @st)',
+        { n: m.name, e: m.email, p: m.phone || null, s: m.subject, m: m.message, st: m.status });
+    }
+  });
+
+  log('Seed complete. Demo logins:');
+  for (const s of staff) log(`  ${s.role.padEnd(12)} ${s.username} / ${s.password}`);
+  for (const d of doctors) log(`  Doctor       ${d.email} / ${d.password}`);
+  patients.slice(0, 3).forEach((p, i) => log(`  Patient      ID ${1000 + i} / PIN ${p.pin}  (${p.name})`));
 }
 
-function timeToDate(timeText) {
-  const match = String(timeText || '').trim().match(/^(\d{1,2}):(\d{2}):(\d{2})$/);
-  if (!match) throw new Error(`Invalid seed time: ${timeText}`);
-  const hour = Number(match[1]);
-  const minute = Number(match[2]);
-  const second = Number(match[3]);
-  return new Date(Date.UTC(1970, 0, 1, hour, minute, second));
+module.exports = { seed };
+
+if (require.main === module) {
+  seed().then(() => db.close()).catch((err) => { console.error(err); process.exit(1); });
 }
-
-async function main() {
-  const pool = await sql.connect(cfg);
-  console.log('Connected to SQL Server');
-
-  await pool.request().query(`
-    DELETE FROM Payments;
-    DELETE FROM Bill_Items;
-    DELETE FROM Billing;
-    DELETE FROM Prescription_Items;
-    DELETE FROM Prescriptions;
-    DELETE FROM Patient_Assignments;
-    DELETE FROM Appointments;
-    DELETE FROM Doctor_Availability;
-    DELETE FROM Patient_Admissions;
-    DELETE FROM Medical_History;
-    DELETE FROM Equipment;
-    DELETE FROM Beds;
-    DELETE FROM Rooms;
-    DELETE FROM Doctors;
-    DELETE FROM Admin_Users;
-    DELETE FROM Patients;
-    DELETE FROM Departments;
-    DBCC CHECKIDENT ('Departments', RESEED, 0);
-    DBCC CHECKIDENT ('Doctors', RESEED, 0);
-    DBCC CHECKIDENT ('Patients', RESEED, 999);
-    DBCC CHECKIDENT ('Rooms', RESEED, 0);
-    DBCC CHECKIDENT ('Beds', RESEED, 0);
-    DBCC CHECKIDENT ('Equipment', RESEED, 0);
-    DBCC CHECKIDENT ('Admin_Users', RESEED, 0);
-    DBCC CHECKIDENT ('Doctor_Availability', RESEED, 0);
-    DBCC CHECKIDENT ('Appointments', RESEED, 0);
-    DBCC CHECKIDENT ('Patient_Admissions', RESEED, 0);
-    DBCC CHECKIDENT ('Prescriptions', RESEED, 0);
-    DBCC CHECKIDENT ('Prescription_Items', RESEED, 0);
-    DBCC CHECKIDENT ('Billing', RESEED, 0);
-    DBCC CHECKIDENT ('Bill_Items', RESEED, 0);
-    DBCC CHECKIDENT ('Payments', RESEED, 0);
-  `);
-
-  for (const dep of departments) {
-    await pool.request()
-      .input('name', sql.NVarChar, dep.name)
-      .input('floor', sql.Int, dep.floor)
-      .input('desc', sql.NVarChar, dep.description)
-      .query(`INSERT INTO Departments (Name, Floor, Description) VALUES (@name, @floor, @desc)`);
-  }
-
-  const deptIds = Object.fromEntries(await Promise.all(departments.map(async dep => [dep.name, await getId(pool, 'Departments', 'Department_ID', 'Name', dep.name)])));
-
-  for (const doc of doctors) {
-    const passwordHash = await bcrypt.hash(doc.password, 10);
-    await pool.request()
-      .input('name', sql.NVarChar, doc.name)
-      .input('spec', sql.NVarChar, doc.specialization)
-      .input('deptId', sql.Int, deptIds[doc.department])
-      .input('phone', sql.NVarChar, doc.phone)
-      .input('email', sql.NVarChar, doc.email)
-      .input('license', sql.NVarChar, doc.license)
-      .input('hash', sql.NVarChar, passwordHash)
-      .query(`
-        INSERT INTO Doctors (Full_Name, Specialization, Department_ID, Phone, Email, License_Number, Password_Hash, Is_Available, Is_Active)
-        VALUES (@name, @spec, @deptId, @phone, @email, @license, @hash, 1, 1)
-      `);
-  }
-
-  const patientPins = {};
-  for (const pat of patients) {
-    patientPins[pat.name] = pat.pin;
-    await pool.request()
-      .input('name', sql.NVarChar, pat.name)
-      .input('dob', sql.Date, pat.dob)
-      .input('gender', sql.NVarChar, pat.gender)
-      .input('blood', sql.NVarChar, pat.blood)
-      .input('phone', sql.NVarChar, pat.phone)
-      .input('email', sql.NVarChar, pat.email)
-      .input('address', sql.NVarChar, pat.address)
-      .input('cname', sql.NVarChar, pat.contactName)
-      .input('cphone', sql.NVarChar, pat.contactPhone)
-      .input('pin', sql.NVarChar, await bcrypt.hash(pat.pin, 10))
-      .query(`
-        INSERT INTO Patients (Full_Name, Date_Of_Birth, Gender, Blood_Group, Phone, Email, Address, Emergency_Contact_Name, Emergency_Contact_Phone, Portal_PIN_Hash, Is_Active)
-        VALUES (@name, @dob, @gender, @blood, @phone, @email, @address, @cname, @cphone, @pin, 1)
-      `);
-  }
-
-  for (const room of rooms) {
-    await pool.request()
-      .input('number', sql.NVarChar, room.number)
-      .input('type', sql.NVarChar, room.type)
-      .input('deptId', sql.Int, deptIds[room.department])
-      .input('floor', sql.Int, room.floor)
-      .input('beds', sql.Int, room.beds)
-      .input('rate', sql.Decimal(10,2), room.rate)
-      .query(`
-        INSERT INTO Rooms (Room_Number, Room_Type, Department_ID, Floor, Total_Beds, Daily_Rate, Occupied_Beds, Is_Operational)
-        VALUES (@number, @type, @deptId, @floor, @beds, @rate, 0, 1)
-      `);
-  }
-
-  const roomIds = Object.fromEntries(await Promise.all(rooms.map(async room => [room.number, await getId(pool, 'Rooms', 'Room_ID', 'Room_Number', room.number)])));
-
-  for (const room of rooms) {
-    for (let i = 1; i <= room.beds; i += 1) {
-      const bedNumber = `${room.number}-${i}`;
-      await pool.request()
-        .input('bedNumber', sql.NVarChar, bedNumber)
-        .input('roomId', sql.Int, roomIds[room.number])
-        .input('bedType', sql.NVarChar, i === 1 && room.type === 'ICU' ? 'ICU' : 'Standard')
-        .query(`
-          INSERT INTO Beds (Bed_Number, Room_ID, Bed_Type, Status, Last_Sanitized)
-          VALUES (@bedNumber, @roomId, @bedType, 'Available', GETDATE())
-        `);
-    }
-  }
-
-  for (const item of equipment) {
-    await pool.request()
-      .input('name', sql.NVarChar, item.name)
-      .input('type', sql.NVarChar, item.type)
-      .input('serial', sql.NVarChar, item.serial)
-      .input('deptId', sql.Int, deptIds[item.department])
-      .query(`
-        INSERT INTO Equipment (Name, Equipment_Type, Serial_Number, Department_ID, Status, Purchase_Date, Notes)
-        VALUES (@name, @type, @serial, @deptId, 'Available', GETDATE(), NULL)
-      `);
-  }
-
-  const adminHash = await bcrypt.hash(adminUser.password, 10);
-  await pool.request()
-    .input('username', sql.NVarChar, adminUser.username)
-    .input('hash', sql.NVarChar, adminHash)
-    .input('fullName', sql.NVarChar, adminUser.fullName)
-    .input('role', sql.NVarChar, adminUser.role)
-    .input('email', sql.NVarChar, adminUser.email)
-    .query(`
-      INSERT INTO Admin_Users (Username, Password_Hash, Full_Name, Role, Email, Is_Active)
-      VALUES (@username, @hash, @fullName, @role, @email, 1)
-    `);
-  for (const staff of extraStaff) {
-    await pool.request()
-      .input('username', sql.NVarChar, staff.username)
-      .input('hash', sql.NVarChar, await bcrypt.hash(staff.password, 10))
-      .input('fullName', sql.NVarChar, staff.fullName)
-      .input('role', sql.NVarChar, staff.role)
-      .input('email', sql.NVarChar, staff.email)
-      .query(`INSERT INTO Admin_Users (Username, Password_Hash, Full_Name, Role, Email, Is_Active)
-              VALUES (@username, @hash, @fullName, @role, @email, 1)`);
-  }
-
-  for (const doc of doctors) {
-    const doctorSchedule = doctorAvailabilities.find(x => x.doctor === doc.name);
-    const doctorId = await getId(pool, 'Doctors', 'Doctor_ID', 'Email', doc.email);
-    for (const day of doctorSchedule.days) {
-      await pool.request()
-        .input('doctorId', sql.Int, doctorId)
-        .input('day', sql.NVarChar, day)
-        .input('start', sql.Time, timeToDate(doctorSchedule.start))
-        .input('end', sql.Time, timeToDate(doctorSchedule.end))
-        .query(`
-          INSERT INTO Doctor_Availability (Doctor_ID, Day_Of_Week, Start_Time, End_Time, Is_Active)
-          VALUES (@doctorId, @day, @start, @end, 1)
-        `);
-    }
-  }
-
-  for (const appt of appointmentSeeds) {
-    const patientId = await getId(pool, 'Patients', 'Patient_ID', 'Full_Name', appt.patient);
-    const doctorId = await getId(pool, 'Doctors', 'Doctor_ID', 'Full_Name', appt.doctor);
-    await pool.request()
-      .input('patientId', sql.Int, patientId)
-      .input('doctorId', sql.Int, doctorId)
-      .input('date', sql.Date, appt.date)
-      .input('start', sql.Time, timeToDate(appt.start))
-      .input('end', sql.Time, timeToDate(appt.end))
-      .input('type', sql.NVarChar, appt.type)
-      .input('reason', sql.NVarChar, appt.reason)
-      .query(`
-        INSERT INTO Appointments (Patient_ID, Doctor_ID, Appointment_Date, Start_Time, End_Time, Type, Reason, Status)
-        VALUES (@patientId, @doctorId, @date, @start, @end, @type, @reason, 'Scheduled')
-      `);
-  }
-
-  const admissionCases = [
-    { patient: 'Ayesha Nadeem', doctor: 'Dr. Sara Khan', department: 'ICU', room: 'ICU-201', bed: 'ICU-201-1', admissionType: 'Emergency', diagnosis: 'Respiratory failure', notes: 'Auto-seeded ICU admission' },
-    { patient: 'Noor Fatima', doctor: 'Dr. Usman Tariq', department: 'General Medicine', room: 'G-501', bed: 'G-501-1', admissionType: 'Transfer', diagnosis: 'Chemotherapy session', notes: 'Auto-seeded general medicine admission' },
-  ];
-
-  for (const adm of admissionCases) {
-    const patientId = await getId(pool, 'Patients', 'Patient_ID', 'Full_Name', adm.patient);
-    const doctorId = await getId(pool, 'Doctors', 'Doctor_ID', 'Full_Name', adm.doctor);
-    const deptId = deptIds[adm.department];
-    const roomId = await getId(pool, 'Rooms', 'Room_ID', 'Room_Number', adm.room);
-    const bedId = await getId(pool, 'Beds', 'Bed_ID', 'Bed_Number', adm.bed);
-    const admitRes = await pool.request()
-      .input('PatientID', sql.Int, patientId)
-      .input('DoctorID', sql.Int, doctorId)
-      .input('DepartmentID', sql.Int, deptId)
-      .input('RoomType', sql.NVarChar, adm.department === 'ICU' ? 'ICU' : 'General')
-      .input('AdmissionType', sql.NVarChar, adm.admissionType)
-      .input('Diagnosis', sql.NVarChar, adm.diagnosis)
-      .input('Notes', sql.NVarChar, adm.notes)
-      .output('NewAdmissionID', sql.Int)
-      .execute('sp_AdmitPatient');
-
-    const admissionId = admitRes.output.NewAdmissionID;
-    await pool.request()
-      .input('AdmissionID', sql.Int, admissionId)
-      .input('PaymentMethod', sql.NVarChar, null)
-      .execute('sp_GenerateBill');
-
-    if (adm.department !== 'ICU') {
-      const equipId = await getId(pool, 'Equipment', 'Equipment_ID', 'Name', 'Infusion Pump A');
-      await pool.request()
-        .input('aid', sql.Int, admissionId)
-        .input('eid', sql.Int, equipId)
-        .input('assignedBy', sql.Int, doctorId)
-        .input('notes', sql.NVarChar, 'Seeded equipment requirement')
-        .query(`INSERT INTO Patient_Assignments (Admission_ID, Equipment_ID, Assigned_By, Notes) VALUES (@aid, @eid, @assignedBy, @notes)`);
-      await pool.request().input('eid', sql.Int, equipId).query(`UPDATE Equipment SET Status = 'In-Use' WHERE Equipment_ID = @eid`);
-    }
-  }
-
-  // Demo prescriptions (medicine names come from the Medicines catalogue) and typed bills
-  const demoPrescriptions = [
-    { patient: 'Ayesha Nadeem', doctor: 'Dr. Sara Khan', notes: 'Post-ICU care', items: [
-      { medicine: 'Augmentin', dosage: '1 tablet', frequency: 'Twice daily', duration: '7 days', quantity: 14, instructions: 'After meals' },
-      { medicine: 'Panadol', dosage: '1 tablet', frequency: 'When needed', duration: '5 days', quantity: 10, instructions: 'Max 4 per day' },
-      { medicine: 'Ventolin', dosage: '2 puffs', frequency: 'Every 6 hours', duration: '14 days', quantity: 1, instructions: 'Rinse mouth after use' },
-    ] },
-    { patient: 'Tariq Mehmood', doctor: 'Dr. Bilal Hussain', notes: 'Cardiac follow-up', items: [
-      { medicine: 'Lipitor', dosage: '1 tablet', frequency: 'Once at night', duration: '30 days', quantity: 30, instructions: '' },
-      { medicine: 'Ascard', dosage: '1 tablet', frequency: 'Once daily', duration: '30 days', quantity: 30, instructions: 'After breakfast' },
-      { medicine: 'Concor', dosage: '1 tablet', frequency: 'Once daily', duration: '30 days', quantity: 30, instructions: '' },
-    ] },
-  ];
-  for (const rx of demoPrescriptions) {
-    const patientId = await getId(pool, 'Patients', 'Patient_ID', 'Full_Name', rx.patient);
-    const doctorId = await getId(pool, 'Doctors', 'Doctor_ID', 'Full_Name', rx.doctor);
-    const head = await pool.request()
-      .input('pid', sql.Int, patientId).input('did', sql.Int, doctorId).input('notes', sql.NVarChar, rx.notes)
-      .query(`INSERT INTO Prescriptions (Patient_ID, Doctor_ID, Expiry_Date, Notes)
-              OUTPUT INSERTED.Prescription_ID VALUES (@pid, @did, DATEADD(DAY, 30, GETDATE()), @notes)`);
-    const rxId = head.recordset[0].Prescription_ID;
-    let total = 0;
-    const lines = [];
-    for (const it of rx.items) {
-      const med = (await pool.request().input('n', sql.NVarChar, it.medicine)
-        .query(`SELECT Medicine_ID, Name, Strength, Unit_Price FROM Medicines WHERE Name = @n`)).recordset[0];
-      total += Number(med.Unit_Price) * it.quantity;
-      lines.push({ med, it });
-      await pool.request()
-        .input('rid', sql.Int, rxId).input('mid', sql.Int, med.Medicine_ID)
-        .input('name', sql.NVarChar, `${med.Name} ${med.Strength || ''}`.trim())
-        .input('dosage', sql.NVarChar, it.dosage).input('freq', sql.NVarChar, it.frequency)
-        .input('dur', sql.NVarChar, it.duration).input('ins', sql.NVarChar, it.instructions || null)
-        .input('qty', sql.Int, it.quantity).input('price', sql.Decimal(10, 2), med.Unit_Price)
-        .query(`INSERT INTO Prescription_Items (Prescription_ID, Medicine_ID, Medicine_Name, Dosage, Frequency, Duration, Instructions, Quantity, Unit_Price)
-                VALUES (@rid, @mid, @name, @dosage, @freq, @dur, @ins, @qty, @price)`);
-    }
-    const bill = await pool.request()
-      .input('pid', sql.Int, patientId).input('rid', sql.Int, rxId).input('total', sql.Decimal(10, 2), total)
-      .query(`INSERT INTO Billing (Patient_ID, Prescription_ID, Billing_Type, Due_Date, Medicine_Charges, Notes)
-              OUTPUT INSERTED.Bill_ID VALUES (@pid, @rid, 'Pharmacy', DATEADD(DAY, 7, GETDATE()), @total, 'Pharmacy bill for prescription')`);
-    const billId = bill.recordset[0].Bill_ID;
-    for (const { med, it } of lines) {
-      await pool.request().input('bid', sql.Int, billId).input('d', sql.NVarChar, `${med.Name} ${med.Strength || ''}`.trim())
-        .input('q', sql.Int, it.quantity).input('p', sql.Decimal(10, 2), med.Unit_Price)
-        .query(`INSERT INTO Bill_Items (Bill_ID, Category, Description, Quantity, Unit_Price) VALUES (@bid, 'Medicine', @d, @q, @p)`);
-    }
-  }
-
-  const consultPatient = await getId(pool, 'Patients', 'Patient_ID', 'Full_Name', 'Muhammad Ali Raza');
-  const consult = await pool.request().input('pid', sql.Int, consultPatient)
-    .query(`INSERT INTO Billing (Patient_ID, Billing_Type, Due_Date, Doctor_Charges, Amount_Paid, Payment_Method, Payment_Status, Notes)
-            OUTPUT INSERTED.Bill_ID VALUES (@pid, 'Consultation', DATEADD(DAY, 7, GETDATE()), 1500, 1500, 'Cash', 'Paid', 'General consultation')`);
-  await pool.request().input('bid', sql.Int, consult.recordset[0].Bill_ID).query(`
-    INSERT INTO Bill_Items (Bill_ID, Category, Description, Quantity, Unit_Price) VALUES (@bid, 'Doctor', 'Consultation fee', 1, 1500);
-    INSERT INTO Payments (Bill_ID, Amount, Method, Received_By) VALUES (@bid, 1500, 'Cash', 'Front Desk')`);
-
-  console.log('Seed complete. Credentials:');
-  console.log(`Admin: ${adminUser.username} / ${adminUser.password}`);
-  for (const st of extraStaff) console.log(`${st.role}: ${st.username} / ${st.password}`);
-  for (const doc of doctors) console.log(`Doctor: ${doc.email} / ${doc.password}`);
-  for (const pat of patients) console.log(`Patient ${pat.name}: ID seeded by DB, PIN ${pat.pin}`);
-}
-
-main().catch(err => {
-  console.error(err);
-  process.exit(1);
-});

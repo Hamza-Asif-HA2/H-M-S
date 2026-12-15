@@ -11,8 +11,9 @@ const appointmentRoutes = require('./api/appointments');
 const doctorRoutes = require('./api/doctors');
 const resourcesRouter = require('./api/resources');
 const billingRouter = require('./api/billing');
+const contactRouter = require('./api/contact');
 const { medicinesRouter, prescriptionsRouter } = require('./api/prescriptions');
-const { getPool } = require('./db');
+const { ensureReady } = require('./db');
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -66,6 +67,7 @@ app.use('/api/appointments', appointmentRoutes);
 app.use('/api/doctors',      doctorRoutes);
 app.use('/api/resources',    resourcesRouter);
 app.use('/api/billing',      billingRouter);
+app.use('/api/contact',      contactRouter);
 app.use('/api/medicines',    medicinesRouter);
 app.use('/api/prescriptions', prescriptionsRouter);
 
@@ -87,10 +89,9 @@ app.use((err, req, res, next) => {
 
 // Listen only when run directly (`npm start`); serverless hosts import the app instead.
 if (require.main === module) {
-  app.listen(PORT, () => {
-    console.log(`Hospital Management Server running on port ${PORT}`);
-    getPool().catch(err => console.error('SQL Server connection failed on startup:', err.message));
-  });
+  ensureReady()
+    .then(() => app.listen(PORT, () => console.log(`MediCore HMS running on http://localhost:${PORT}`)))
+    .catch((err) => { console.error('Could not open the database:', err.message); process.exit(1); });
 }
 
 module.exports = app;

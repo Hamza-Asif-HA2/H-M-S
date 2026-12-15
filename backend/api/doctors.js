@@ -1,9 +1,10 @@
 // api/doctors.js
 const express = require('express');
 const bcrypt = require('bcryptjs');
-const { query } = require('../db');
+const { query, TODAY } = require('../db');
+const { AGE_SQL } = require('../services/hospital');
 const { authMiddleware, doctorOnly, adminOnly } = require('../middleware/auth');
-const { handleError, numericParams, validate, z } = require('../utils/http');
+const { httpError, handleError, numericParams, validate, z } = require('../utils/http');
 const router = express.Router();
 
 numericParams(router, 'id');
@@ -20,8 +21,8 @@ const doctorSchema = z.object({
 });
 const availabilitySchema = z.object({
   day: z.enum(['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday']),
-  start_time: z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/),
-  end_time: z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/),
+  start_time: z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/, 'Enter a valid time'),
+  end_time: z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/, 'Enter a valid time'),
 });
 
 router.get('/', async (req, res) => {
@@ -49,7 +50,7 @@ router.get('/', async (req, res) => {
 router.get('/my-patients', authMiddleware, doctorOnly, async (req, res) => {
   try {
     const result = await query(`
-      SELECT DISTINCT p.Patient_ID, p.Full_Name AS Patient_Name, p.Age, p.Gender,
+      SELECT DISTINCT p.Patient_ID, p.Full_Name AS Patient_Name, ${AGE_SQL('p.Date_Of_Birth')} AS Age, p.Gender,
              a.Admission_ID, a.Admission_Date, a.Status,
              dept.Name AS Department, r.Room_Number, b.Bed_Number, a.Diagnosis,
              d.Doctor_ID, d.Full_Name AS Assigned_Doctor
@@ -104,11 +105,15 @@ router.get('/my-availability', authMiddleware, doctorOnly, async (req, res) => {
 // Doctor Portal: Add availability
 router.post('/availability', authMiddleware, doctorOnly, validate(availabilitySchema), async (req, res) => {
   const { day, start_time, end_time } = req.body;
+  const norm = (t) => (t.length === 5 ? `${t}:00` : t);
+  if (norm(end_time) <= norm(start_time)) {
+    return handleError(res, httpError(400, 'End time must be after start time.', { end_time: 'End time must be after start time' }));
+  }
   try {
     await query(`
       INSERT INTO Doctor_Availability (Doctor_ID, Day_Of_Week, Start_Time, End_Time)
       VALUES (@docid, @day, @start, @end)
-    `, { docid: req.user.id, day, start: start_time, end: end_time });
+    `, { docid: req.user.id, day, start: norm(start_time), end: norm(end_time) });
     res.status(201).json({ success: true });
   } catch (err) { handleError(res, err); }
 });
@@ -129,8 +134,8 @@ router.post('/', authMiddleware, adminOnly, validate(doctorSchema), async (req, 
     const hash = password ? await bcrypt.hash(password, 10) : null;
     const result = await query(`
       INSERT INTO Doctors (Full_Name, Specialization, Department_ID, Phone, Email, License_Number, Password_Hash)
-      OUTPUT INSERTED.Doctor_ID, INSERTED.Full_Name
       VALUES (@fn, @spec, @dept, @phone, @email, @lic, @hash)
+      RETURNING Doctor_ID, Full_Name
     `, { fn: full_name, spec: specialization, dept: department_id, phone: phone||null, email: email||null, lic: license_number||null, hash });
     res.status(201).json(result.recordset[0]);
   } catch (err) { handleError(res, err); }
@@ -138,14 +143,17 @@ router.post('/', authMiddleware, adminOnly, validate(doctorSchema), async (req, 
 
 // Admin: Update doctor
 router.put('/:id', authMiddleware, adminOnly, validate(doctorSchema), async (req, res) => {
-  const { full_name, specialization, department_id, phone, email, is_available } = req.body;
+  const { full_name, specialization, department_id, phone, email, license_number, is_available, password } = req.body;
   try {
+    const hash = password ? await bcrypt.hash(password, 10) : null;
     await query(`
       UPDATE Doctors
       SET Full_Name=@fn, Specialization=@spec, Department_ID=@dept,
-          Phone=@phone, Email=@email, Is_Available=@av
+          Phone=@phone, Email=@email, License_Number=@lic, Is_Available=@av,
+          Password_Hash=COALESCE(@hash, Password_Hash)
       WHERE Doctor_ID=@id
-    `, { fn: full_name, spec: specialization, dept: department_id, phone, email: email||null, av: is_available??1, id: req.params.id });
+    `, { fn: full_name, spec: specialization, dept: department_id, phone: phone||null, email: email||null,
+         lic: license_number||null, av: is_available??1, hash, id: req.params.id });
     res.json({ success: true });
   } catch (err) { handleError(res, err); }
 });
@@ -171,9 +179,10 @@ router.patch('/:id/availability', authMiddleware, adminOnly, async (req, res) =>
 router.get('/:id', async (req, res) => {
   try {
     const result = await query(`
-      SELECT d.*, dept.Name AS Department,
-        (SELECT COUNT(*) FROM Appointments a WHERE a.Doctor_ID = d.Doctor_ID 
-         AND a.Appointment_Date = CAST(GETDATE() AS DATE) AND a.Status = 'Scheduled') AS Todays_Appointments
+      SELECT d.Doctor_ID, d.Full_Name, d.Specialization, d.Department_ID, d.Phone, d.Email, d.License_Number,
+        d.Is_Available, d.Joining_Date, dept.Name AS Department,
+        (SELECT COUNT(*) FROM Appointments a WHERE a.Doctor_ID = d.Doctor_ID
+         AND a.Appointment_Date = ${TODAY} AND a.Status = 'Scheduled') AS Todays_Appointments
       FROM Doctors d JOIN Departments dept ON d.Department_ID = dept.Department_ID
       WHERE d.Doctor_ID = @id
     `, { id: req.params.id });

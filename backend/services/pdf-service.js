@@ -137,7 +137,7 @@ async function generateBillPDF(billId) {
 
 async function generatePrescriptionPDF(prescriptionId) {
   const rx = await query(`
-    SELECT p.*, pt.Full_Name AS Patient_Name, pt.Age, pt.Gender, pt.Blood_Group,
+    SELECT p.*, pt.Full_Name AS Patient_Name, CAST((julianday('now','localtime') - julianday(pt.Date_Of_Birth)) / 365.2425 AS INTEGER) AS Age, pt.Gender, pt.Blood_Group,
            d.Full_Name AS Doctor_Name, d.Specialization, d.License_Number
     FROM Prescriptions p
     JOIN Patients pt ON p.Patient_ID = pt.Patient_ID
@@ -178,14 +178,14 @@ async function generatePrescriptionPDF(prescriptionId) {
 async function generatePatientReportPDF(patientId) {
   const patient = await query(`SELECT * FROM Patients WHERE Patient_ID = @pid`, { pid: patientId });
   const admission = await query(`
-    SELECT TOP 1 pa.*, d.Name AS Department, r.Room_Number, b.Bed_Number, doc.Full_Name AS Doctor_Name
+    SELECT pa.*, d.Name AS Department, r.Room_Number, b.Bed_Number, doc.Full_Name AS Doctor_Name
     FROM Patient_Admissions pa
     JOIN Departments d ON pa.Department_ID = d.Department_ID
     JOIN Rooms r ON pa.Room_ID = r.Room_ID
     JOIN Beds b ON pa.Bed_ID = b.Bed_ID
     JOIN Doctors doc ON pa.Admitting_Doctor_ID = doc.Doctor_ID
     WHERE pa.Patient_ID = @pid
-    ORDER BY pa.Admission_Date DESC
+    ORDER BY pa.Admission_Date DESC LIMIT 1
   `, { pid: patientId });
   const meds = await query(`
     SELECT pi.Medicine_Name, pi.Dosage, pi.Frequency, pi.Duration

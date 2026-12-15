@@ -1,6 +1,7 @@
 // api/billing.js — typed bills, line items, payments and bill PDFs
 const express = require('express');
-const { query, getPool, sql, withTransaction } = require('../db');
+const { query, withTransaction } = require('../db');
+const hospital = require('../services/hospital');
 const { authMiddleware, staffOnly, STAFF_ROLES } = require('../middleware/auth');
 const { handleError, numericParams, validate, z } = require('../utils/http');
 const { generateBillPDF } = require('../services/pdf-service');
@@ -117,15 +118,14 @@ router.post('/', authMiddleware, staffOnly, validate(createSchema), async (req, 
         INSERT INTO Billing (Patient_ID, Admission_ID, Appointment_ID, Billing_Type, Due_Date,
           Room_Charges, Doctor_Charges, Equipment_Charges, Medicine_Charges, Lab_Charges, Other_Charges,
           Discount, Tax, Notes)
-        OUTPUT INSERTED.Bill_ID
-        VALUES (@pid, @aid, @apid, @type, DATEADD(DAY, @due, GETDATE()),
+        VALUES (@pid, @aid, @apid, @type, date('now','localtime','+' || @due || ' day'),
           @room, @doc, @eq, @med, @lab, @other, @disc, @tax, @notes)`, {
         pid: b.patient_id, aid: b.admission_id || null, apid: b.appointment_id || null, type: b.billing_type,
         due: b.due_days, room: totals.Room_Charges, doc: totals.Doctor_Charges, eq: totals.Equipment_Charges,
         med: totals.Medicine_Charges, lab: totals.Lab_Charges, other: totals.Other_Charges,
         disc: b.discount, tax: b.tax, notes: b.notes || null,
       });
-      const id = head.recordset[0].Bill_ID;
+      const id = head.insertId;
       for (const it of b.items) {
         await q(`INSERT INTO Bill_Items (Bill_ID, Category, Description, Quantity, Unit_Price)
                  VALUES (@bid, @c, @d, @qty, @price)`,
@@ -140,12 +140,8 @@ router.post('/', authMiddleware, staffOnly, validate(createSchema), async (req, 
 // POST generate the admission bill for an admission
 router.post('/generate/:admissionId', authMiddleware, staffOnly, validate(generateSchema), async (req, res) => {
   try {
-    const pool = await getPool();
-    const request = pool.request();
-    request.input('AdmissionID', sql.Int, req.params.admissionId);
-    request.input('PaymentMethod', sql.NVarChar, req.body.payment_method || null);
-    await request.execute('sp_GenerateBill');
-    res.json({ success: true });
+    const billId = await withTransaction(({ q }) => hospital.generateBill(q, req.params.admissionId, req.body.payment_method || null));
+    res.json({ success: true, bill_id: billId });
   } catch (err) { handleError(res, err); }
 });
 
@@ -166,7 +162,7 @@ router.patch('/:id/pay', authMiddleware, staffOnly, validate(paySchema), async (
   try {
     const out = await withTransaction(async ({ q }) => {
       const cur = await q(
-        `SELECT Total_Amount, Amount_Paid, Payment_Status FROM Billing WITH (UPDLOCK, ROWLOCK) WHERE Bill_ID = @id`,
+        `SELECT Total_Amount, Amount_Paid, Payment_Status FROM Billing WHERE Bill_ID = @id`,
         { id: req.params.id });
       const row = cur.recordset[0];
       if (!row) return { status: 404, error: 'Bill not found' };
@@ -180,10 +176,10 @@ router.patch('/:id/pay', authMiddleware, staffOnly, validate(paySchema), async (
 
       await q(`
         UPDATE Billing
-        SET Amount_Paid = ISNULL(Amount_Paid,0) + @amount,
+        SET Amount_Paid = COALESCE(Amount_Paid,0) + @amount,
             Payment_Method = @method,
             Payment_Status = CASE
-              WHEN (ISNULL(Amount_Paid,0) + @amount) >= Total_Amount THEN 'Paid'
+              WHEN (COALESCE(Amount_Paid,0) + @amount) >= Total_Amount - 0.005 THEN 'Paid'
               ELSE 'Partial' END
         WHERE Bill_ID = @id`, { amount: payAmount, method: payment_method, id: req.params.id });
       await q(`INSERT INTO Payments (Bill_ID, Amount, Method, Received_By) VALUES (@id, @amount, @method, @by)`,

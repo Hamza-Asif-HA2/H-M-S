@@ -1,6 +1,6 @@
 // api/appointments.js
 const express = require('express');
-const { query, getPool, sql } = require('../db');
+const { query, withTransaction } = require('../db');
 const { authMiddleware, staffOnly, staffOrDoctor, STAFF_ROLES } = require('../middleware/auth');
 const { publicWriteLimiter } = require('../middleware/rateLimit');
 const { handleError, numericParams, validate, z } = require('../utils/http');
@@ -12,9 +12,9 @@ const STATUSES = ['Scheduled', 'Confirmed', 'Completed', 'Cancelled', 'No-Show']
 const bookSchema = z.object({
   patient_id: z.coerce.number().int().positive().optional(),
   doctor_id: z.coerce.number().int().positive(),
-  appointment_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  start_time: z.string().regex(/^\d{1,2}:\d{2}(:\d{2})?$/),
-  end_time: z.string().regex(/^\d{1,2}:\d{2}(:\d{2})?$/),
+  appointment_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter a valid date'),
+  start_time: z.string().regex(/^\d{1,2}:\d{2}(:\d{2})?$/, 'Enter a valid time'),
+  end_time: z.string().regex(/^\d{1,2}:\d{2}(:\d{2})?$/, 'Enter a valid time'),
   type: z.string().trim().max(30).optional().nullable(),
   reason: z.string().trim().max(500).optional().nullable(),
 });
@@ -53,13 +53,6 @@ function normalizeSqlTime(value) {
     return null;
   }
   return null;
-}
-
-function timeToDate(value) {
-  const normalized = normalizeSqlTime(value);
-  if (!normalized) return null;
-  const [h, m, s] = normalized.split(':').map(Number);
-  return new Date(Date.UTC(1970, 0, 1, h, m, s));
 }
 
 function timeToSeconds(value) {
@@ -118,12 +111,10 @@ router.post('/', publicWriteLimiter, authMiddleware, validate(bookSchema), async
     }
     const startSqlTime = normalizeSqlTime(start_time);
     const endSqlTime = normalizeSqlTime(end_time);
-    const startDateTime = timeToDate(start_time);
-    const endDateTime = timeToDate(end_time);
     const startSecs = timeToSeconds(start_time);
     const endSecs = timeToSeconds(end_time);
 
-    if (!patient_id || !doctor_id || !appointment_date || !startSqlTime || !endSqlTime || !startDateTime || !endDateTime) {
+    if (!patient_id || !doctor_id || !appointment_date || !startSqlTime || !endSqlTime) {
       return res.status(400).json({ error: 'patient_id, doctor_id, appointment_date, start_time, and end_time are required in HH:MM or HH:MM:SS format.' });
     }
 
@@ -136,43 +127,25 @@ router.post('/', publicWriteLimiter, authMiddleware, validate(bookSchema), async
       return res.status(400).json({ error: 'end_time must be after start_time.' });
     }
 
-    const pool = await getPool();
-    const request = pool.request();
-    request.input('PatientID', sql.Int, patient_id);
-    request.input('DoctorID', sql.Int, doctor_id);
-    request.input('AppDate', sql.Date, appointment_date);
-    request.input('StartTime', sql.Time, startDateTime);
-    request.input('EndTime', sql.Time, endDateTime);
     const canonicalType = normalizeAppointmentType(type);
-    request.input('Type', sql.NVarChar, canonicalType);
-    request.input('Reason', sql.NVarChar, reason || null);
-    request.output('NewApptID', sql.Int);
-    const result = await request.execute('sp_BookAppointment');
-    let appointmentId = result.output.NewApptID;
-    // If the DB uses an INSTEAD OF INSERT trigger, SCOPE_IDENTITY inside the proc
-    // may not return the inserted id. Fallback: lookup the appointment by unique keys.
-    if (!appointmentId || appointmentId <= 0) {
-      const lookup = await query(`
-        SELECT TOP 1 Appointment_ID FROM Appointments
-        WHERE Patient_ID = @pid AND Doctor_ID = @did AND Appointment_Date = @date
-          AND CONVERT(varchar(8), Start_Time, 108) = @startStr
-          AND CONVERT(varchar(8), End_Time, 108) = @endStr
-        ORDER BY Appointment_ID DESC
-      `, { pid: patient_id, did: doctor_id, date: appointment_date, startStr: startSqlTime, endStr: endSqlTime });
-      if (lookup && lookup.recordset && lookup.recordset.length) appointmentId = lookup.recordset[0].Appointment_ID;
-    }
-    if (appointmentId) {
+    // The booking trigger rejects overlaps (BOOKING_CONFLICT / ROOM_CONFLICT); the appointment and its fee bill
+    // are saved together.
+    const appointmentId = await withTransaction(async ({ q }) => {
+      const appt = await q(`
+        INSERT INTO Appointments (Patient_ID, Doctor_ID, Appointment_Date, Start_Time, End_Time, Type, Reason)
+        VALUES (@pid, @did, @date, @start, @end, @type, @reason)`,
+      { pid: patient_id, did: doctor_id, date: appointment_date, start: startSqlTime, end: endSqlTime, type: canonicalType, reason: reason || null });
+      const id = appt.insertId;
       const fee = canonicalType === 'Emergency' ? 2500 : canonicalType === 'Procedure' ? 5000 : 1000;
       const billingType = canonicalType === 'Emergency' ? 'Emergency' : canonicalType === 'Procedure' ? 'Procedure' : 'Consultation';
-      const bill = await query(`
+      const bill = await q(`
         INSERT INTO Billing (Patient_ID, Appointment_ID, Billing_Type, Due_Date, Doctor_Charges, Notes)
-        OUTPUT INSERTED.Bill_ID
-        VALUES (@pid, @aid, @btype, DATEADD(DAY, 7, GETDATE()), @fee, @notes)
-      `, { pid: patient_id, aid: appointmentId, btype: billingType, fee, notes: `Appointment charge for ${canonicalType}` });
-      await query(`INSERT INTO Bill_Items (Bill_ID, Category, Description, Quantity, Unit_Price)
-                   VALUES (@bid, 'Doctor', @d, 1, @fee)`,
-        { bid: bill.recordset[0].Bill_ID, d: `${canonicalType} fee`, fee });
-    }
+        VALUES (@pid, @aid, @btype, date('now','localtime','+7 day'), @fee, @notes)`,
+      { pid: patient_id, aid: id, btype: billingType, fee, notes: `Appointment charge for ${canonicalType}` });
+      await q(`INSERT INTO Bill_Items (Bill_ID, Category, Description, Quantity, Unit_Price) VALUES (@bid, 'Doctor', @d, 1, @fee)`,
+        { bid: bill.insertId, d: `${canonicalType} fee`, fee });
+      return id;
+    });
     res.status(201).json({ appointment_id: appointmentId });
   } catch (err) {
     // Handle trigger-raised errors gracefully

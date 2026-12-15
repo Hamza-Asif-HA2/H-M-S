@@ -1,14 +1,14 @@
 {
   "name": "hospital-management-backend",
   "version": "1.0.0",
-  "description": "Smart Resource Hospital Management System - Backend API",
+  "description": "MediCore HMS - hospital management system (Express + SQLite)",
   "main": "backend/index.js",
   "scripts": {
-    "setup": "npm run db:init && npm run db:seed",
     "start": "node backend/index.js",
     "dev": "nodemon backend/index.js",
+    "setup": "node scripts/run-schema.js --seed",
     "db:init": "node scripts/run-schema.js",
-    "db:seed": "node scripts/seed-hms.js",
+    "seed": "node scripts/seed-hms.js",
     "test": "node --test tests/*.test.js"
   },
   "dependencies": {
@@ -19,13 +19,14 @@
     "express-rate-limit": "^8.7.6",
     "helmet": "^9.0.0",
     "jsonwebtoken": "^9.0.2",
-    "mssql": "^10.0.4",
     "pdfkit": "^0.17.2",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@faker-js/faker": "^10.6.0",
     "nodemon": "^3.0.2",
     "supertest": "^7.3.2"
+  },
+  "engines": {
+    "node": ">=22.13"
   }
 }

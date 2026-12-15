@@ -45,14 +45,14 @@ medicinesRouter.get('/', authMiddleware, staffOrDoctor, async (req, res) => {
   try {
     const params = {};
     // The catalogue page asks for everything (all=1); autocomplete gets the 25 best matches
-    const top = req.query.all === '1' ? '' : 'TOP 25';
-    let sqlText = `SELECT ${top} Medicine_ID, Name, Generic_Name, Form, Strength, Unit_Price, Is_Active
+    const limit = req.query.all === '1' ? '' : 'LIMIT 25';
+    let sqlText = `SELECT Medicine_ID, Name, Generic_Name, Form, Strength, Unit_Price, Is_Active
                    FROM Medicines WHERE Is_Active = 1`;
     if (q) {
-      sqlText += ` AND (Name LIKE @q OR Generic_Name LIKE @q)`;
-      params.q = `%${q.replace(/[%_\[]/g, m => `[${m}]`)}%`;
+      sqlText += ` AND (Name LIKE @q ESCAPE '\\' OR Generic_Name LIKE @q ESCAPE '\\')`;
+      params.q = `%${q.replace(/[%_\\]/g, m => `\\${m}`)}%`;
     }
-    sqlText += ` ORDER BY Name`;
+    sqlText += ` ORDER BY Name ${limit}`;
     const result = await query(sqlText, params);
     res.json(result.recordset);
   } catch (err) { handleError(res, err); }
@@ -63,8 +63,8 @@ medicinesRouter.post('/', authMiddleware, adminOnly, validate(medicineSchema), a
   try {
     const result = await query(`
       INSERT INTO Medicines (Name, Generic_Name, Form, Strength, Unit_Price)
-      OUTPUT INSERTED.Medicine_ID, INSERTED.Name
-      VALUES (@n, @g, @f, @s, @p)`,
+      VALUES (@n, @g, @f, @s, @p)
+      RETURNING Medicine_ID, Name`,
       { n: b.name, g: b.generic_name || null, f: b.form, s: b.strength || null, p: b.unit_price });
     res.status(201).json(result.recordset[0]);
   } catch (err) { handleError(res, err); }
@@ -131,11 +131,10 @@ prescriptionsRouter.post('/', authMiddleware, doctorOnly, validate(createSchema)
 
       const head = await q(`
         INSERT INTO Prescriptions (Patient_ID, Doctor_ID, Appointment_ID, Admission_ID, Expiry_Date, Notes)
-        OUTPUT INSERTED.Prescription_ID
-        VALUES (@pid, @did, @apid, @adid, DATEADD(DAY, @days, CAST(GETDATE() AS DATE)), @notes)`,
+        VALUES (@pid, @did, @apid, @adid, date('now','localtime','+' || @days || ' day'), @notes)`,
         { pid: b.patient_id, did: req.user.id, apid: b.appointment_id || null, adid: b.admission_id || null,
           days: b.valid_days, notes: b.notes || null });
-      const prescriptionId = head.recordset[0].Prescription_ID;
+      const prescriptionId = head.insertId;
 
       let total = 0;
       for (const l of lines) {
@@ -151,11 +150,10 @@ prescriptionsRouter.post('/', authMiddleware, doctorOnly, validate(createSchema)
       if (total > 0) {
         const bill = await q(`
           INSERT INTO Billing (Patient_ID, Prescription_ID, Admission_ID, Appointment_ID, Billing_Type, Due_Date, Medicine_Charges, Notes)
-          OUTPUT INSERTED.Bill_ID
-          VALUES (@pid, @rid, @adid, @apid, 'Pharmacy', DATEADD(DAY, 7, GETDATE()), @total, @notes)`,
+          VALUES (@pid, @rid, @adid, @apid, 'Pharmacy', date('now','localtime','+7 day'), @total, @notes)`,
           { pid: b.patient_id, rid: prescriptionId, adid: b.admission_id || null, apid: b.appointment_id || null,
             total, notes: `Pharmacy bill for prescription #${prescriptionId}` });
-        billId = bill.recordset[0].Bill_ID;
+        billId = bill.insertId;
         for (const l of lines.filter(x => x.price > 0)) {
           await q(`INSERT INTO Bill_Items (Bill_ID, Category, Description, Quantity, Unit_Price)
                    VALUES (@bid, 'Medicine', @d, @qty, @price)`,

@@ -2,12 +2,13 @@
 const crypto = require('crypto');
 const express = require('express');
 const bcrypt = require('bcryptjs');
-const { query, getPool, sql, withTransaction } = require('../db');
+const { query, withTransaction } = require('../db');
+const hospital = require('../services/hospital');
 const {
-  authMiddleware, adminOnly, staffOnly, staffOrDoctor, patientSelfOrStaff,
+  authMiddleware, adminOnly, staffOnly, staffOrDoctor, doctorOnly, requireRole, patientSelfOrStaff,
 } = require('../middleware/auth');
 const { publicWriteLimiter } = require('../middleware/rateLimit');
-const { handleError, numericParams, validate, z } = require('../utils/http');
+const { httpError, handleError, numericParams, validate, z } = require('../utils/http');
 const { generatePatientReportPDF } = require('../services/pdf-service');
 const router = express.Router();
 
@@ -20,7 +21,7 @@ const pinSchema = z.string().regex(/^\d{6}$/, 'PIN must be exactly 6 digits');
 
 const createSchema = z.object({
   full_name: z.string().trim().min(2).max(150),
-  date_of_birth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  date_of_birth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter a valid date'),
   gender: z.enum(GENDER),
   blood_group: z.enum(BLOOD).optional().nullable().or(z.literal('')),
   phone: z.string().trim().min(7).max(20),
@@ -34,7 +35,7 @@ const registerSchema = z.object({
   name: z.string().trim().min(2).max(150),
   email: z.string().email().max(150).optional().nullable().or(z.literal('')),
   phone: z.string().trim().min(7).max(20),
-  date_of_birth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  date_of_birth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter a valid date'),
   gender: z.enum(GENDER),
   blood_type: z.enum(BLOOD).optional().nullable().or(z.literal('')),
   pin: pinSchema,
@@ -46,6 +47,19 @@ const updateSchema = z.object({
   emergency_contact_name: optStr(150),
   emergency_contact_phone: optStr(20),
 });
+const changePinSchema = z.object({
+  current_pin: z.string().min(1, 'Enter your current PIN').max(10),
+  new_pin: pinSchema,
+  confirm_pin: z.string().min(1, 'Confirm your new PIN'),
+}).refine((d) => d.new_pin === d.confirm_pin, { path: ['confirm_pin'], message: 'PINs do not match' });
+const historySchema = z.object({
+  diagnosis: z.string().trim().min(2).max(1000),
+  treatment: optStr(2000),
+  allergies: optStr(500),
+  chronic_conditions: optStr(500),
+  surgeries: optStr(1000),
+  notes: optStr(2000),
+});
 const admitSchema = z.object({
   doctor_id: z.coerce.number().int().positive(),
   department_id: z.coerce.number().int().positive(),
@@ -56,14 +70,14 @@ const admitSchema = z.object({
   equipment_ids: z.array(z.coerce.number().int().positive()).optional(),
 });
 
-const PATIENT_COLUMNS = `Patient_ID, Full_Name, Date_Of_Birth, Age, Gender, Blood_Group, Phone, Email, Address,
+const PATIENT_COLUMNS = `Patient_ID, Full_Name, Date_Of_Birth, ${hospital.AGE_SQL()} AS Age, Gender, Blood_Group, Phone, Email, Address,
   Emergency_Contact_Name, Emergency_Contact_Phone, Registration_Date, Is_Active`;
 
 // GET all patients
 router.get('/', authMiddleware, staffOrDoctor, async (req, res) => {
   try {
     const result = await query(`
-      SELECT Patient_ID, Full_Name, Age, Gender, Blood_Group, Phone, Email, Registration_Date, Is_Active
+      SELECT Patient_ID, Full_Name, ${hospital.AGE_SQL()} AS Age, Gender, Blood_Group, Phone, Email, Registration_Date, Is_Active
       FROM Patients WHERE Is_Active = 1 ORDER BY Registration_Date DESC
     `);
     res.json(result.recordset);
@@ -77,8 +91,8 @@ router.post('/register', publicWriteLimiter, validate(registerSchema), async (re
     const hash = await bcrypt.hash(pin, 10);
     const result = await query(`
       INSERT INTO Patients (Full_Name, Email, Phone, Date_Of_Birth, Gender, Blood_Group, Portal_PIN_Hash, Is_Active)
-      OUTPUT INSERTED.Patient_ID
       VALUES (@name, @email, @phone, @dob, @gender, @blood, @hash, 1)
+      RETURNING Patient_ID
     `, { name, email: email || null, phone, dob: date_of_birth, gender, blood: blood_type || null, hash });
     res.status(201).json({ patient_id: result.recordset[0].Patient_ID, message: 'Registration successful' });
   } catch (err) {
@@ -98,8 +112,8 @@ router.post('/', authMiddleware, staffOnly, validate(createSchema), async (req, 
     const result = await query(`
       INSERT INTO Patients (Full_Name, Date_Of_Birth, Gender, Blood_Group, Phone, Email, Address,
         Emergency_Contact_Name, Emergency_Contact_Phone, Portal_PIN_Hash)
-      OUTPUT INSERTED.Patient_ID, INSERTED.Full_Name
       VALUES (@fn, @dob, @gender, @bg, @phone, @email, @addr, @ecn, @ecp, @hash)
+      RETURNING Patient_ID, Full_Name
     `, {
       fn: b.full_name, dob: b.date_of_birth, gender: b.gender, bg: b.blood_group || null, phone: b.phone,
       email: b.email || null, addr: b.address || null, ecn: b.emergency_contact_name || null,
@@ -113,11 +127,8 @@ router.post('/', authMiddleware, staffOnly, validate(createSchema), async (req, 
 router.post('/admissions/:admissionId/discharge', authMiddleware, staffOrDoctor,
   validate(z.object({ notes: optStr(1000) })), async (req, res) => {
   try {
-    const pool = await getPool();
-    const request = pool.request();
-    request.input('AdmissionID', sql.Int, req.params.admissionId);
-    request.input('DischargeNotes', sql.NVarChar, req.body.notes || null);
-    await request.execute('sp_DischargePatient');
+    const done = await hospital.dischargePatient(query, req.params.admissionId, req.body.notes);
+    if (!done) return res.status(404).json({ error: 'No active admission with this id' });
     res.json({ success: true });
   } catch (err) { handleError(res, err); }
 });
@@ -125,36 +136,14 @@ router.post('/admissions/:admissionId/discharge', authMiddleware, staffOrDoctor,
 // GET patient portal data
 router.get('/:id/portal', authMiddleware, patientSelfOrStaff(), async (req, res) => {
   try {
-    const pool = await getPool();
-    const request = pool.request();
-    request.input('PatientID', sql.Int, req.params.id);
-    const result = await request.execute('sp_GetPatientPortal');
-    res.json({
-      patient: result.recordsets[0]?.[0],
-      current_admission: result.recordsets[1]?.[0],
-      prescriptions: result.recordsets[2],
-      medical_history: result.recordsets[3],
-      billing: result.recordsets[4],
-    });
+    res.json(await hospital.patientPortal(query, req.params.id));
   } catch (err) { handleError(res, err); }
 });
 
 // GET complete patient profile (multiple result sets)
 router.get('/:id/profile', authMiddleware, patientSelfOrStaff(), async (req, res) => {
   try {
-    const pool = await getPool();
-    const request = pool.request();
-    request.input('PatientID', sql.Int, req.params.id);
-    const result = await request.execute('sp_GetCompletePatientProfile');
-    res.json({
-      patient: result.recordsets[0]?.[0] || null,
-      current_admission: result.recordsets[1]?.[0] || null,
-      active_prescriptions: result.recordsets[2] || [],
-      prescription_items: result.recordsets[3] || [],
-      recent_medical_history: result.recordsets[4] || [],
-      lab_reports: result.recordsets[5] || [],
-      billing: result.recordsets[6] || [],
-    });
+    res.json(await hospital.patientProfile(query, req.params.id));
   } catch (err) { handleError(res, err); }
 });
 
@@ -191,43 +180,25 @@ router.get('/:id/report/pdf', authMiddleware, patientSelfOrStaff(), sendReportPd
 router.post('/:id/admit', authMiddleware, staffOrDoctor, validate(admitSchema), async (req, res) => {
   const b = req.body;
   try {
-    const admissionId = await withTransaction(async ({ q, proc }) => {
-      const result = await proc('sp_AdmitPatient', {
-        PatientID: [sql.Int, req.params.id],
-        DoctorID: [sql.Int, b.doctor_id],
-        DepartmentID: [sql.Int, b.department_id],
-        RoomType: [sql.NVarChar, b.room_type],
-        AdmissionType: [sql.NVarChar, b.admission_type],
-        Diagnosis: [sql.NVarChar, b.diagnosis],
-        Notes: [sql.NVarChar, b.notes || null],
-      }, { NewAdmissionID: sql.Int });
-      const id = result.output.NewAdmissionID;
+    const admissionId = await withTransaction(async ({ q }) => {
+      const id = await hospital.admitPatient(q, {
+        patientId: req.params.id, doctorId: b.doctor_id, departmentId: b.department_id,
+        roomType: b.room_type, admissionType: b.admission_type, diagnosis: b.diagnosis, notes: b.notes,
+      });
       for (const equipmentId of b.equipment_ids || []) {
         const claimed = await q(
-          `UPDATE Equipment SET Status = 'In-Use' OUTPUT INSERTED.Equipment_ID
-           WHERE Equipment_ID = @eid AND Status = 'Available'`, { eid: equipmentId });
-        if (!claimed.recordset.length) {
-          const err = new Error(`Equipment ${equipmentId} is not available`);
-          err.status = 409;
-          throw err;
-        }
+          `UPDATE Equipment SET Status = 'In-Use'
+           WHERE Equipment_ID = @eid AND Status = 'Available' RETURNING Equipment_ID`, { eid: equipmentId });
+        if (!claimed.recordset.length) throw httpError(409, `Equipment ${equipmentId} is not available`);
         await q(`INSERT INTO Patient_Assignments (Admission_ID, Equipment_ID, Assigned_By, Notes)
                  VALUES (@aid, @eid, @by, @notes)`,
           { aid: id, eid: equipmentId, by: b.doctor_id, notes: b.notes || null });
       }
-      if (id) {
-        await proc('sp_GenerateBill', {
-          AdmissionID: [sql.Int, id],
-          PaymentMethod: [sql.NVarChar, null],
-        });
-      }
+      await hospital.generateBill(q, id);
       return id;
     });
     res.status(201).json({ admission_id: admissionId });
   } catch (err) {
-    if (err.status === 409) return res.status(409).json({ error: err.message });
-    // Stored procedures raise readable business-rule errors (no free bed, patient already admitted)
-    if (err.number >= 50000) return res.status(400).json({ error: err.message });
     handleError(res, err);
   }
 });
@@ -245,6 +216,35 @@ router.put('/:id', authMiddleware, patientSelfOrStaff(), validate(updateSchema),
       ecn: b.emergency_contact_name || null, ecp: b.emergency_contact_phone || null, id: req.params.id,
     });
     res.json({ success: true });
+  } catch (err) { handleError(res, err); }
+});
+
+// POST change my own portal PIN (patient). Needs the current PIN.
+router.post('/:id/change-pin', authMiddleware, requireRole('Patient'), patientSelfOrStaff(), validate(changePinSchema), async (req, res) => {
+  const { current_pin, new_pin } = req.body;
+  try {
+    const row = (await query('SELECT Portal_PIN_Hash FROM Patients WHERE Patient_ID=@id', { id: req.params.id })).recordset[0];
+    if (!row) return res.status(404).json({ error: 'Patient not found' });
+    const ok = row.Portal_PIN_Hash && await bcrypt.compare(current_pin, row.Portal_PIN_Hash);
+    if (!ok) return handleError(res, httpError(400, 'Your current PIN is incorrect.', { current_pin: 'Incorrect PIN' }));
+    if (current_pin === new_pin) return handleError(res, httpError(400, 'Choose a PIN different from the current one.', { new_pin: 'Must be different from your current PIN' }));
+    await query('UPDATE Patients SET Portal_PIN_Hash=@h, Portal_PIN=NULL WHERE Patient_ID=@id', { h: await bcrypt.hash(new_pin, 10), id: req.params.id });
+    res.json({ success: true });
+  } catch (err) { handleError(res, err); }
+});
+
+// POST add a medical history entry for a patient (doctors)
+router.post('/:id/history', authMiddleware, doctorOnly, validate(historySchema), async (req, res) => {
+  const b = req.body;
+  try {
+    const exists = await query('SELECT 1 AS ok FROM Patients WHERE Patient_ID=@id AND Is_Active=1', { id: req.params.id });
+    if (!exists.recordset.length) return res.status(404).json({ error: 'Patient not found' });
+    const r = await query(`
+      INSERT INTO Medical_History (Patient_ID, Doctor_ID, Diagnosis, Treatment, Allergies, Chronic_Conditions, Surgeries, Notes)
+      VALUES (@pid, @did, @dx, @tx, @al, @cc, @su, @no)`, {
+      pid: req.params.id, did: req.user.id, dx: b.diagnosis, tx: b.treatment || null, al: b.allergies || null,
+      cc: b.chronic_conditions || null, su: b.surgeries || null, no: b.notes || null });
+    res.status(201).json({ history_id: r.insertId });
   } catch (err) { handleError(res, err); }
 });
 
