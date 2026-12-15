@@ -530,3 +530,26 @@ function initTabs(root) {
   activate(0);
   return activate;
 }
+
+
+// ---- Mobile tables: copy each column heading onto its cells so CSS can stack rows as cards ----
+(function () {
+  let queued = false;
+  function labelTables() {
+    queued = false;
+    document.querySelectorAll('table.data').forEach((t) => {
+      const heads = [...t.querySelectorAll('thead th')].map((th) => th.textContent.trim());
+      if (!heads.length) return;
+      t.querySelectorAll('tbody tr').forEach((tr) => {
+        [...tr.children].forEach((td, i) => {
+          if (td.tagName === 'TD' && !td.hasAttribute('colspan') && td.getAttribute('data-label') === null) td.setAttribute('data-label', heads[i] || '');
+        });
+      });
+    });
+  }
+  const queue = () => { if (!queued) { queued = true; requestAnimationFrame(labelTables); } };
+  document.addEventListener('DOMContentLoaded', () => {
+    queue();
+    new MutationObserver(queue).observe(document.body, { childList: true, subtree: true });
+  });
+})();
