@@ -218,6 +218,21 @@ CREATE TABLE Appointments (
 GO
 
 -- ============================================================
+-- TABLE: Medicines (catalogue used when writing prescriptions)
+-- ============================================================
+CREATE TABLE Medicines (
+    Medicine_ID     INT IDENTITY(1,1) PRIMARY KEY,
+    Name            NVARCHAR(150) NOT NULL,
+    Generic_Name    NVARCHAR(150),
+    Form            NVARCHAR(30) NOT NULL DEFAULT 'Tablet' CHECK (Form IN ('Tablet','Capsule','Syrup','Injection','Drops','Cream','Inhaler','Other')),
+    Strength        NVARCHAR(50),
+    Unit_Price      DECIMAL(10,2) NOT NULL DEFAULT 0 CHECK (Unit_Price >= 0),
+    Is_Active       BIT NOT NULL DEFAULT 1,
+    CONSTRAINT UQ_Medicine UNIQUE (Name, Strength, Form)
+);
+GO
+
+-- ============================================================
 -- TABLE: Prescriptions
 -- ============================================================
 CREATE TABLE Prescriptions (
@@ -243,12 +258,17 @@ GO
 CREATE TABLE Prescription_Items (
     Item_ID         INT IDENTITY(1,1) PRIMARY KEY,
     Prescription_ID INT NOT NULL,
-    Medicine_Name   NVARCHAR(200) NOT NULL,
+    Medicine_ID     INT NULL,                       -- catalogue medicine; NULL for free-text entries
+    Medicine_Name   NVARCHAR(200) NOT NULL,         -- name as written on the prescription
     Dosage          NVARCHAR(100),
     Frequency       NVARCHAR(100),
     Duration        NVARCHAR(100),
     Instructions    NVARCHAR(500),
-    FOREIGN KEY (Prescription_ID) REFERENCES Prescriptions(Prescription_ID)
+    Quantity        INT NOT NULL DEFAULT 1 CHECK (Quantity > 0),
+    Unit_Price      DECIMAL(10,2) NOT NULL DEFAULT 0 CHECK (Unit_Price >= 0),
+    Line_Total      AS (Quantity * Unit_Price) PERSISTED,
+    FOREIGN KEY (Prescription_ID) REFERENCES Prescriptions(Prescription_ID) ON DELETE CASCADE,
+    FOREIGN KEY (Medicine_ID) REFERENCES Medicines(Medicine_ID)
 );
 GO
 
@@ -279,6 +299,9 @@ CREATE TABLE Billing (
     Patient_ID          INT NOT NULL,
     Admission_ID        INT NULL,
     Appointment_ID      INT NULL,
+    Billing_Type        NVARCHAR(30) NOT NULL DEFAULT 'Admission'
+                        CHECK (Billing_Type IN ('Consultation','Admission','Pharmacy','Lab','Procedure','Emergency')),
+    Prescription_ID     INT NULL,
     Bill_Date           DATETIME DEFAULT GETDATE(),
     Due_Date            DATE,
     Room_Charges        DECIMAL(10,2) DEFAULT 0,
@@ -297,7 +320,37 @@ CREATE TABLE Billing (
     Notes               NVARCHAR(500),
     FOREIGN KEY (Patient_ID) REFERENCES Patients(Patient_ID),
     FOREIGN KEY (Admission_ID) REFERENCES Patient_Admissions(Admission_ID),
-    FOREIGN KEY (Appointment_ID) REFERENCES Appointments(Appointment_ID)
+    FOREIGN KEY (Appointment_ID) REFERENCES Appointments(Appointment_ID),
+    FOREIGN KEY (Prescription_ID) REFERENCES Prescriptions(Prescription_ID)
+);
+GO
+
+-- ============================================================
+-- TABLE: Bill_Items (line items shown on the bill and its PDF)
+-- ============================================================
+CREATE TABLE Bill_Items (
+    Item_ID         INT IDENTITY(1,1) PRIMARY KEY,
+    Bill_ID         INT NOT NULL,
+    Category        NVARCHAR(30) NOT NULL CHECK (Category IN ('Room','Doctor','Equipment','Medicine','Lab','Procedure','Other')),
+    Description     NVARCHAR(200) NOT NULL,
+    Quantity        INT NOT NULL DEFAULT 1 CHECK (Quantity > 0),
+    Unit_Price      DECIMAL(10,2) NOT NULL DEFAULT 0 CHECK (Unit_Price >= 0),
+    Line_Total      AS (Quantity * Unit_Price) PERSISTED,
+    FOREIGN KEY (Bill_ID) REFERENCES Billing(Bill_ID) ON DELETE CASCADE
+);
+GO
+
+-- ============================================================
+-- TABLE: Payments (history of every payment made against a bill)
+-- ============================================================
+CREATE TABLE Payments (
+    Payment_ID      INT IDENTITY(1,1) PRIMARY KEY,
+    Bill_ID         INT NOT NULL,
+    Amount          DECIMAL(10,2) NOT NULL CHECK (Amount > 0),
+    Method          NVARCHAR(20) NOT NULL CHECK (Method IN ('Cash','Card','Insurance','Online')),
+    Paid_At         DATETIME NOT NULL DEFAULT GETDATE(),
+    Received_By     NVARCHAR(100),
+    FOREIGN KEY (Bill_ID) REFERENCES Billing(Bill_ID)
 );
 GO
 
@@ -629,15 +682,28 @@ BEGIN
     SET @Days = DATEDIFF(DAY, @AdmitDate, @DischargeDate);
     IF @Days < 1 SET @Days = 1;
 
-    INSERT INTO Billing (Patient_ID, Admission_ID, Room_Charges, Doctor_Charges, Equipment_Charges, Payment_Method)
+    DECLARE @EquipCount INT = (SELECT COUNT(*) FROM Patient_Assignments WHERE Admission_ID = @AdmissionID);
+    DECLARE @BillID INT;
+
+    INSERT INTO Billing (Patient_ID, Admission_ID, Billing_Type, Due_Date, Room_Charges, Doctor_Charges, Equipment_Charges, Payment_Method)
     VALUES (
         @PatientID,
         @AdmissionID,
+        'Admission',
+        DATEADD(DAY, 14, GETDATE()),
         @RoomRate * @Days,
         500.00,   -- flat doctor fee (extend as needed)
-        (SELECT COUNT(*) * 200 FROM Patient_Assignments WHERE Admission_ID = @AdmissionID),
+        @EquipCount * 200,
         @PaymentMethod
     );
+    SET @BillID = SCOPE_IDENTITY();
+
+    INSERT INTO Bill_Items (Bill_ID, Category, Description, Quantity, Unit_Price)
+    VALUES (@BillID, 'Room', 'Room charges per day', @Days, @RoomRate),
+           (@BillID, 'Doctor', 'Admitting doctor fee', 1, 500.00);
+    IF @EquipCount > 0
+        INSERT INTO Bill_Items (Bill_ID, Category, Description, Quantity, Unit_Price)
+        VALUES (@BillID, 'Equipment', 'Equipment usage', @EquipCount, 200.00);
 END;
 GO
 
@@ -704,7 +770,7 @@ BEGIN
 
     -- Active prescriptions with items
     SELECT p.Prescription_ID, p.Issue_Date, p.Expiry_Date,
-           doc.Full_Name AS Doctor_Name, pi.Medicine_Name, pi.Dosage, pi.Frequency, pi.Duration, pi.Instructions
+           doc.Full_Name AS Doctor_Name, pi.Medicine_Name, pi.Dosage, pi.Frequency, pi.Duration, pi.Instructions, pi.Quantity
     FROM Prescriptions p
     JOIN Doctors doc ON p.Doctor_ID = doc.Doctor_ID
     JOIN Prescription_Items pi ON p.Prescription_ID = pi.Prescription_ID
@@ -720,7 +786,7 @@ BEGIN
     ORDER BY mh.Visit_Date DESC;
 
     -- Billing summary
-    SELECT Bill_ID, Bill_Date, Total_Amount, Amount_Paid, Balance, Payment_Status
+    SELECT Bill_ID, Billing_Type, Bill_Date, Total_Amount, Amount_Paid, Balance, Payment_Status
     FROM Billing WHERE Patient_ID = @PatientID
     ORDER BY Bill_Date DESC;
 END;
@@ -798,8 +864,9 @@ BEGIN
     ORDER BY p.Issue_Date DESC;
 
     -- 4) Prescription items for active prescriptions
-    SELECT pi.Prescription_ID, pi.Medicine_Name, pi.Dosage, pi.Frequency, pi.Duration, pi.Instructions
+    SELECT pi.Prescription_ID, pi.Medicine_Name, m.Strength, m.Form, pi.Dosage, pi.Frequency, pi.Duration, pi.Instructions, pi.Quantity, pi.Unit_Price, pi.Line_Total
     FROM Prescription_Items pi
+    LEFT JOIN Medicines m ON pi.Medicine_ID = m.Medicine_ID
     WHERE pi.Prescription_ID IN (
         SELECT Prescription_ID FROM Prescriptions WHERE Patient_ID = @PatientID AND Status = 'Active'
     )
@@ -827,7 +894,7 @@ BEGIN
     END
 
     -- 7) Billing summary
-    SELECT Bill_ID, Bill_Date, Total_Amount, Amount_Paid, Balance, Payment_Status, Payment_Method
+    SELECT Bill_ID, Billing_Type, Bill_Date, Total_Amount, Amount_Paid, Balance, Payment_Status, Payment_Method
     FROM Billing
     WHERE Patient_ID = @PatientID
     ORDER BY Bill_Date DESC;
@@ -1017,6 +1084,76 @@ INSERT INTO Admin_Users (Username, Password_Hash, Full_Name, Role, Email) VALUES
 ('admin',        '$2b$10$placeholder_hash_admin',       'System Administrator', 'Super Admin', 'admin@hospital.com'),
 ('reception',    '$2b$10$placeholder_hash_reception',   'Front Desk Staff',     'Receptionist','reception@hospital.com'),
 ('finance',      '$2b$10$placeholder_hash_finance',     'Finance Manager',      'Finance',     'finance@hospital.com');
+GO
+
+-- Medicine catalogue (sample data; prices in PKR)
+INSERT INTO Medicines (Name, Generic_Name, Form, Strength, Unit_Price) VALUES
+(N'Panadol',N'Paracetamol','Tablet',N'500 mg',4),
+(N'Calpol',N'Paracetamol','Syrup',N'120 mg/5 ml',180),
+(N'Brufen',N'Ibuprofen','Tablet',N'400 mg',8),
+(N'Voltaren',N'Diclofenac','Tablet',N'50 mg',12),
+(N'Ponstan',N'Mefenamic acid','Capsule',N'500 mg',9),
+(N'Disprin',N'Aspirin','Tablet',N'300 mg',3),
+(N'Ascard',N'Aspirin','Tablet',N'75 mg',4),
+(N'Augmentin',N'Amoxicillin + Clavulanate','Tablet',N'625 mg',95),
+(N'Amoxil',N'Amoxicillin','Capsule',N'500 mg',22),
+(N'Zithromax',N'Azithromycin','Tablet',N'500 mg',160),
+(N'Ciproxin',N'Ciprofloxacin','Tablet',N'500 mg',45),
+(N'Flagyl',N'Metronidazole','Tablet',N'400 mg',8),
+(N'Klaricid',N'Clarithromycin','Tablet',N'500 mg',120),
+(N'Rocephin',N'Ceftriaxone','Injection',N'1 g',210),
+(N'Cefspan',N'Cefixime','Capsule',N'400 mg',110),
+(N'Bactrim',N'Cotrimoxazole','Tablet',N'480 mg',9),
+(N'Glucophage',N'Metformin','Tablet',N'500 mg',7),
+(N'Diamicron',N'Gliclazide','Tablet',N'80 mg',18),
+(N'Januvia',N'Sitagliptin','Tablet',N'100 mg',190),
+(N'Lantus',N'Insulin glargine','Injection',N'100 IU/ml',1650),
+(N'Lipitor',N'Atorvastatin','Tablet',N'20 mg',55),
+(N'Crestor',N'Rosuvastatin','Tablet',N'10 mg',65),
+(N'Norvasc',N'Amlodipine','Tablet',N'5 mg',14),
+(N'Concor',N'Bisoprolol','Tablet',N'5 mg',20),
+(N'Tenormin',N'Atenolol','Tablet',N'50 mg',11),
+(N'Zestril',N'Lisinopril','Tablet',N'10 mg',16),
+(N'Cozaar',N'Losartan','Tablet',N'50 mg',30),
+(N'Lasix',N'Furosemide','Tablet',N'40 mg',6),
+(N'Aldactone',N'Spironolactone','Tablet',N'25 mg',15),
+(N'Plavix',N'Clopidogrel','Tablet',N'75 mg',48),
+(N'Xarelto',N'Rivaroxaban','Tablet',N'20 mg',380),
+(N'Nexium',N'Esomeprazole','Capsule',N'40 mg',52),
+(N'Risek',N'Omeprazole','Capsule',N'20 mg',18),
+(N'Motilium',N'Domperidone','Tablet',N'10 mg',9),
+(N'Zantac',N'Ranitidine','Tablet',N'150 mg',7),
+(N'Gaviscon',N'Alginate + Antacid','Syrup',N'150 ml',320),
+(N'Imodium',N'Loperamide','Capsule',N'2 mg',14),
+(N'ORS',N'Oral rehydration salts','Other',N'1 sachet',25),
+(N'Ventolin',N'Salbutamol','Inhaler',N'100 mcg',420),
+(N'Seretide',N'Fluticasone + Salmeterol','Inhaler',N'250 mcg',2900),
+(N'Singulair',N'Montelukast','Tablet',N'10 mg',42),
+(N'Zyrtec',N'Cetirizine','Tablet',N'10 mg',10),
+(N'Clarityn',N'Loratadine','Tablet',N'10 mg',13),
+(N'Benadryl',N'Diphenhydramine','Syrup',N'100 ml',190),
+(N'Mucosolvan',N'Ambroxol','Syrup',N'100 ml',210),
+(N'Prednisolone',N'Prednisolone','Tablet',N'5 mg',5),
+(N'Decadron',N'Dexamethasone','Injection',N'4 mg/ml',60),
+(N'Solu-Medrol',N'Methylprednisolone','Injection',N'125 mg',540),
+(N'Neurobion',N'Vitamin B complex','Tablet',N'B1 B6 B12',18),
+(N'Calcium-D',N'Calcium + Vitamin D3','Tablet',N'500 mg',12),
+(N'Ferrous Fumarate',N'Iron','Capsule',N'150 mg',6),
+(N'Folic Acid',N'Folic acid','Tablet',N'5 mg',2),
+(N'Tegretol',N'Carbamazepine','Tablet',N'200 mg',14),
+(N'Epival',N'Sodium valproate','Tablet',N'500 mg',30),
+(N'Keppra',N'Levetiracetam','Tablet',N'500 mg',65),
+(N'Xanax',N'Alprazolam','Tablet',N'0.5 mg',10),
+(N'Lexotanil',N'Bromazepam','Tablet',N'3 mg',9),
+(N'Tramal',N'Tramadol','Capsule',N'50 mg',25),
+(N'Morphine',N'Morphine sulfate','Injection',N'10 mg/ml',150),
+(N'Heparin',N'Heparin sodium','Injection',N'5000 IU',260),
+(N'Normal Saline',N'Sodium chloride 0.9%','Injection',N'500 ml',150),
+(N'Ringer''s Lactate',N'Lactated Ringer''s','Injection',N'500 ml',170),
+(N'Tobradex',N'Tobramycin + Dexamethasone','Drops',N'5 ml',350),
+(N'Fucidin',N'Fusidic acid','Cream',N'2%',240),
+(N'Betnovate',N'Betamethasone','Cream',N'0.1%',120),
+(N'Dettol Antiseptic',N'Chloroxylenol','Other',N'100 ml',150);
 GO
 
 PRINT 'HospitalDB schema created and seeded successfully!';

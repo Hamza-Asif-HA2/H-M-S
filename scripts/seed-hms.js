@@ -58,6 +58,11 @@ const equipment = [
   { name: 'Infusion Pump A', type: 'Infusion Pump', serial: 'INF-001', department: 'General Medicine' },
 ];
 
+const extraStaff = [
+  { username: 'reception', fullName: 'Front Desk Staff', role: 'Receptionist', email: 'reception@hospital.com', password: 'Reception@123' },
+  { username: 'finance', fullName: 'Finance Manager', role: 'Finance', email: 'finance@hospital.com', password: 'Finance@123' },
+];
+
 const adminUser = {
   username: 'admin',
   fullName: 'System Administrator',
@@ -102,6 +107,8 @@ async function main() {
   console.log('Connected to SQL Server');
 
   await pool.request().query(`
+    DELETE FROM Payments;
+    DELETE FROM Bill_Items;
     DELETE FROM Billing;
     DELETE FROM Prescription_Items;
     DELETE FROM Prescriptions;
@@ -130,6 +137,8 @@ async function main() {
     DBCC CHECKIDENT ('Prescriptions', RESEED, 0);
     DBCC CHECKIDENT ('Prescription_Items', RESEED, 0);
     DBCC CHECKIDENT ('Billing', RESEED, 0);
+    DBCC CHECKIDENT ('Bill_Items', RESEED, 0);
+    DBCC CHECKIDENT ('Payments', RESEED, 0);
   `);
 
   for (const dep of departments) {
@@ -231,6 +240,16 @@ async function main() {
       INSERT INTO Admin_Users (Username, Password_Hash, Full_Name, Role, Email, Is_Active)
       VALUES (@username, @hash, @fullName, @role, @email, 1)
     `);
+  for (const staff of extraStaff) {
+    await pool.request()
+      .input('username', sql.NVarChar, staff.username)
+      .input('hash', sql.NVarChar, await bcrypt.hash(staff.password, 10))
+      .input('fullName', sql.NVarChar, staff.fullName)
+      .input('role', sql.NVarChar, staff.role)
+      .input('email', sql.NVarChar, staff.email)
+      .query(`INSERT INTO Admin_Users (Username, Password_Hash, Full_Name, Role, Email, Is_Active)
+              VALUES (@username, @hash, @fullName, @role, @email, 1)`);
+  }
 
   for (const doc of doctors) {
     const doctorSchedule = doctorAvailabilities.find(x => x.doctor === doc.name);
@@ -305,8 +324,66 @@ async function main() {
     }
   }
 
+  // Demo prescriptions (medicine names come from the Medicines catalogue) and typed bills
+  const demoPrescriptions = [
+    { patient: 'Ayesha Nadeem', doctor: 'Dr. Sara Khan', notes: 'Post-ICU care', items: [
+      { medicine: 'Augmentin', dosage: '1 tablet', frequency: 'Twice daily', duration: '7 days', quantity: 14, instructions: 'After meals' },
+      { medicine: 'Panadol', dosage: '1 tablet', frequency: 'When needed', duration: '5 days', quantity: 10, instructions: 'Max 4 per day' },
+      { medicine: 'Ventolin', dosage: '2 puffs', frequency: 'Every 6 hours', duration: '14 days', quantity: 1, instructions: 'Rinse mouth after use' },
+    ] },
+    { patient: 'Tariq Mehmood', doctor: 'Dr. Bilal Hussain', notes: 'Cardiac follow-up', items: [
+      { medicine: 'Lipitor', dosage: '1 tablet', frequency: 'Once at night', duration: '30 days', quantity: 30, instructions: '' },
+      { medicine: 'Ascard', dosage: '1 tablet', frequency: 'Once daily', duration: '30 days', quantity: 30, instructions: 'After breakfast' },
+      { medicine: 'Concor', dosage: '1 tablet', frequency: 'Once daily', duration: '30 days', quantity: 30, instructions: '' },
+    ] },
+  ];
+  for (const rx of demoPrescriptions) {
+    const patientId = await getId(pool, 'Patients', 'Patient_ID', 'Full_Name', rx.patient);
+    const doctorId = await getId(pool, 'Doctors', 'Doctor_ID', 'Full_Name', rx.doctor);
+    const head = await pool.request()
+      .input('pid', sql.Int, patientId).input('did', sql.Int, doctorId).input('notes', sql.NVarChar, rx.notes)
+      .query(`INSERT INTO Prescriptions (Patient_ID, Doctor_ID, Expiry_Date, Notes)
+              OUTPUT INSERTED.Prescription_ID VALUES (@pid, @did, DATEADD(DAY, 30, GETDATE()), @notes)`);
+    const rxId = head.recordset[0].Prescription_ID;
+    let total = 0;
+    const lines = [];
+    for (const it of rx.items) {
+      const med = (await pool.request().input('n', sql.NVarChar, it.medicine)
+        .query(`SELECT Medicine_ID, Name, Strength, Unit_Price FROM Medicines WHERE Name = @n`)).recordset[0];
+      total += Number(med.Unit_Price) * it.quantity;
+      lines.push({ med, it });
+      await pool.request()
+        .input('rid', sql.Int, rxId).input('mid', sql.Int, med.Medicine_ID)
+        .input('name', sql.NVarChar, `${med.Name} ${med.Strength || ''}`.trim())
+        .input('dosage', sql.NVarChar, it.dosage).input('freq', sql.NVarChar, it.frequency)
+        .input('dur', sql.NVarChar, it.duration).input('ins', sql.NVarChar, it.instructions || null)
+        .input('qty', sql.Int, it.quantity).input('price', sql.Decimal(10, 2), med.Unit_Price)
+        .query(`INSERT INTO Prescription_Items (Prescription_ID, Medicine_ID, Medicine_Name, Dosage, Frequency, Duration, Instructions, Quantity, Unit_Price)
+                VALUES (@rid, @mid, @name, @dosage, @freq, @dur, @ins, @qty, @price)`);
+    }
+    const bill = await pool.request()
+      .input('pid', sql.Int, patientId).input('rid', sql.Int, rxId).input('total', sql.Decimal(10, 2), total)
+      .query(`INSERT INTO Billing (Patient_ID, Prescription_ID, Billing_Type, Due_Date, Medicine_Charges, Notes)
+              OUTPUT INSERTED.Bill_ID VALUES (@pid, @rid, 'Pharmacy', DATEADD(DAY, 7, GETDATE()), @total, 'Pharmacy bill for prescription')`);
+    const billId = bill.recordset[0].Bill_ID;
+    for (const { med, it } of lines) {
+      await pool.request().input('bid', sql.Int, billId).input('d', sql.NVarChar, `${med.Name} ${med.Strength || ''}`.trim())
+        .input('q', sql.Int, it.quantity).input('p', sql.Decimal(10, 2), med.Unit_Price)
+        .query(`INSERT INTO Bill_Items (Bill_ID, Category, Description, Quantity, Unit_Price) VALUES (@bid, 'Medicine', @d, @q, @p)`);
+    }
+  }
+
+  const consultPatient = await getId(pool, 'Patients', 'Patient_ID', 'Full_Name', 'Muhammad Ali Raza');
+  const consult = await pool.request().input('pid', sql.Int, consultPatient)
+    .query(`INSERT INTO Billing (Patient_ID, Billing_Type, Due_Date, Doctor_Charges, Amount_Paid, Payment_Method, Payment_Status, Notes)
+            OUTPUT INSERTED.Bill_ID VALUES (@pid, 'Consultation', DATEADD(DAY, 7, GETDATE()), 1500, 1500, 'Cash', 'Paid', 'General consultation')`);
+  await pool.request().input('bid', sql.Int, consult.recordset[0].Bill_ID).query(`
+    INSERT INTO Bill_Items (Bill_ID, Category, Description, Quantity, Unit_Price) VALUES (@bid, 'Doctor', 'Consultation fee', 1, 1500);
+    INSERT INTO Payments (Bill_ID, Amount, Method, Received_By) VALUES (@bid, 1500, 'Cash', 'Front Desk')`);
+
   console.log('Seed complete. Credentials:');
   console.log(`Admin: ${adminUser.username} / ${adminUser.password}`);
+  for (const st of extraStaff) console.log(`${st.role}: ${st.username} / ${st.password}`);
   for (const doc of doctors) console.log(`Doctor: ${doc.email} / ${doc.password}`);
   for (const pat of patients) console.log(`Patient ${pat.name}: ID seeded by DB, PIN ${pat.pin}`);
 }

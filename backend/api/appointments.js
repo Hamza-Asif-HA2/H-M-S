@@ -162,24 +162,16 @@ router.post('/', publicWriteLimiter, authMiddleware, validate(bookSchema), async
       if (lookup && lookup.recordset && lookup.recordset.length) appointmentId = lookup.recordset[0].Appointment_ID;
     }
     if (appointmentId) {
-      await query(`
-        INSERT INTO Billing (
-          Patient_ID, Appointment_ID, Due_Date,
-          Room_Charges, Doctor_Charges, Equipment_Charges,
-          Medicine_Charges, Lab_Charges, Other_Charges,
-          Discount, Tax, Amount_Paid, Payment_Method, Payment_Status, Notes
-        )
-        VALUES (
-          @pid, @aid, DATEADD(DAY, 7, GETDATE()),
-          0, 1000, 0,
-          0, 0, 0,
-          0, 0, 0, NULL, 'Pending', @notes
-        )
-      `, {
-        pid: patient_id,
-        aid: appointmentId,
-        notes: `Appointment charge for ${canonicalType}`
-      });
+      const fee = canonicalType === 'Emergency' ? 2500 : canonicalType === 'Procedure' ? 5000 : 1000;
+      const billingType = canonicalType === 'Emergency' ? 'Emergency' : canonicalType === 'Procedure' ? 'Procedure' : 'Consultation';
+      const bill = await query(`
+        INSERT INTO Billing (Patient_ID, Appointment_ID, Billing_Type, Due_Date, Doctor_Charges, Notes)
+        OUTPUT INSERTED.Bill_ID
+        VALUES (@pid, @aid, @btype, DATEADD(DAY, 7, GETDATE()), @fee, @notes)
+      `, { pid: patient_id, aid: appointmentId, btype: billingType, fee, notes: `Appointment charge for ${canonicalType}` });
+      await query(`INSERT INTO Bill_Items (Bill_ID, Category, Description, Quantity, Unit_Price)
+                   VALUES (@bid, 'Doctor', @d, 1, @fee)`,
+        { bid: bill.recordset[0].Bill_ID, d: `${canonicalType} fee`, fee });
     }
     res.status(201).json({ appointment_id: appointmentId });
   } catch (err) {
@@ -274,7 +266,8 @@ router.get('/availability/:doctorId', async (req, res) => {
 router.delete('/:id', authMiddleware, staffOnly, async (req, res) => {
   try {
     // Remove any billing tied to this appointment first to avoid FK constraint errors
-    await query(`DELETE FROM Billing WHERE Appointment_ID=@id`, { id: req.params.id });
+    await query(`DELETE FROM Bill_Items WHERE Bill_ID IN (SELECT Bill_ID FROM Billing WHERE Appointment_ID=@id AND Amount_Paid = 0)`, { id: req.params.id });
+    await query(`DELETE FROM Billing WHERE Appointment_ID=@id AND Amount_Paid = 0`, { id: req.params.id });
     await query(`DELETE FROM Appointments WHERE Appointment_ID=@id`, { id: req.params.id });
     res.json({ success: true });
   } catch (err) { handleError(res, err); }

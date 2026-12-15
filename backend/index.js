@@ -11,6 +11,7 @@ const appointmentRoutes = require('./api/appointments');
 const doctorRoutes = require('./api/doctors');
 const resourcesRouter = require('./api/resources');
 const billingRouter = require('./api/billing');
+const { medicinesRouter, prescriptionsRouter } = require('./api/prescriptions');
 const { getPool } = require('./db');
 
 const app = express();
@@ -64,6 +65,8 @@ app.use('/api/appointments', appointmentRoutes);
 app.use('/api/doctors',      doctorRoutes);
 app.use('/api/resources',    resourcesRouter);
 app.use('/api/billing',      billingRouter);
+app.use('/api/medicines',    medicinesRouter);
+app.use('/api/prescriptions', prescriptionsRouter);
 
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', time: new Date().toISOString() });
