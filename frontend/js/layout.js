@@ -113,9 +113,11 @@ const PublicSite = {
           ${user
             ? html`<a class="btn btn-sm" href="${Auth.homeFor(user.role)}">My workspace</a>`
             : html`<a class="btn btn-secondary btn-sm" href="/patient/patient-portal.html">Patient sign in</a>`}
+          <button type="button" class="theme-toggle" id="pub-theme" aria-label="Switch light or dark theme" title="Switch theme">${icon('moon')}</button>
         </nav>
       </div>`);
     document.body.prepend(nav);
+    $('#pub-theme').onclick = () => Theme.toggle();
     $('#pub-menu').onclick = () => nav.classList.toggle('open');
 
     const foot = document.createElement('footer');

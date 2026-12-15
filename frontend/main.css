@@ -444,10 +444,13 @@ table.data tbody tr:hover { background: color-mix(in srgb, var(--accent) 5%, var
 @media (min-width: 900px) {
   .bento { grid-template-columns: repeat(6, minmax(0,1fr)); }
   .bento > .feature { grid-column: span 2; }
-  .bento > .feature:nth-child(1), .bento > .feature:nth-child(4) { grid-column: span 3; }
-  .bento > .feature:nth-child(1) { background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 10%, var(--surface)), var(--surface) 60%); }
-  .bento > .feature:nth-child(4) { background: linear-gradient(200deg, color-mix(in srgb, var(--accent-2) 9%, var(--surface)), var(--surface) 60%); }
+  .bento > .feature:nth-child(1) { grid-column: span 4; background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 10%, var(--surface)), var(--surface) 65%); }
+  .bento > .feature:nth-child(4) { grid-column: span 4; background: linear-gradient(200deg, color-mix(in srgb, var(--accent-2) 9%, var(--surface)), var(--surface) 65%); }
+  .bento > .feature:nth-child(5), .bento > .feature:nth-child(6) { grid-column: span 3; }
 }
+@media (min-width: 600px) and (max-width: 899px) { .bento { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+.theme-toggle { width: 40px; height: 40px; padding: 0; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; margin-left: 6px; }
+.theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
 .doctor-card { border-radius: 20px; transition: transform .2s, box-shadow .2s; }
 .doctor-card:hover { transform: translateY(-3px); box-shadow: 0 20px 36px -18px rgba(15,27,45,.25); }
 .doctor-card .avatar.lg { background: var(--grad); color: #fff; }
