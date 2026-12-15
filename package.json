@@ -9,7 +9,9 @@
     "setup": "node scripts/run-schema.js --seed",
     "db:init": "node scripts/run-schema.js",
     "seed": "node scripts/seed-hms.js",
-    "test": "node --test tests/*.test.js"
+    "test": "node --test tests/*.test.js",
+    "launch": "node scripts/start.js",
+    "stop": "node scripts/stop.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

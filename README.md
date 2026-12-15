@@ -53,6 +53,17 @@ tests/                     API tests that run against a real in-memory SQLite da
 
 You need Node.js 22.13 or newer (`node --version`). There is no database server to install.
 
+**Easiest way (any computer):** install Node.js 22.13 or newer, copy the project folder, then
+
+| | Windows | macOS / Linux | Any system |
+| --- | --- | --- | --- |
+| Start | double-click `start.bat` | `./start.sh` | `npm run launch` |
+| Stop | double-click `stop.bat` | `./stop.sh` | `npm run stop` |
+
+Start installs the packages the first time, creates and fills the database, starts the server in the background and opens http://localhost:3001. Running it again is safe. Server output goes to `server.log`.
+
+Or by hand:
+
 ```bash
 npm install
 npm start

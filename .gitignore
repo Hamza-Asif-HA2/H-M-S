@@ -11,3 +11,5 @@ coverage/
 database/*.db
 database/*.db-wal
 database/*.db-shm
+.server.pid
+server.log
