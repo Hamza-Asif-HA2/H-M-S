@@ -1,229 +1,115 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Rooms & Beds — MediCore Admin</title>
-  <link rel="stylesheet" href="../main.css">
-  <style>
-    .resource-grid { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:16px; }
-    .room-card { display:grid; grid-template-columns:1fr auto; gap:16px; padding:16px; background:var(--card-bg); border:1px solid var(--border); border-radius:var(--radius); align-items:start; }
-    .room-info h4 { margin:0; color:var(--white); }
-    .room-meta { color:var(--slate); font-size:.85rem; margin-top:4px; }
-    .form-modal { display:none; position:fixed; inset:0; background:rgba(0,0,0,.5); z-index:100; align-items:center; justify-content:center; }
-    .form-modal.open { display:flex; }
-    .form-modal-content { background:var(--bg); border:1px solid var(--border); border-radius:var(--radius); padding:24px; max-width:600px; width:90%; max-height:90vh; overflow-y:auto; }
-    .form-row { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:16px; }
-    .form-row.full { grid-template-columns:1fr; }
-    .form-group { display:flex; flex-direction:column; }
-    .form-group label { font-size:.85rem; color:var(--slate); margin-bottom:6px; font-weight:500; }
-    .form-control { padding:8px 12px; background:rgba(255,255,255,.04); border:1px solid var(--border); border-radius:6px; color:var(--white); font-size:.9rem; }
-    .form-control:focus { outline:none; border-color:var(--emerald); }
-    .btn-group { display:flex; gap:8px; margin-top:20px; justify-content:flex-end; }
-    @media (max-width: 900px){ .resource-grid { grid-template-columns:1fr; } }
-  </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rooms and beds</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap">
+  <link rel="stylesheet" href="/main.css">
 </head>
-<body>
-<div class="admin-layout">
-  <aside class="sidebar" id="sidebar">
-    <div class="sidebar-header"><a href="../index.html" class="nav-logo"><div class="nav-logo-icon">🏥</div><span class="nav-logo-text">Medi<span>Core</span></span></a></div>
-    <nav class="sidebar-nav">
-      <div class="sidebar-section"><div class="sidebar-section-label">Main</div>
-        <a href="dashboard.html" class="sidebar-link"><span class="icon">📊</span> Dashboard</a>
-        <a href="patients.html"  class="sidebar-link"><span class="icon">🧑‍⚕️</span> Patients</a>
-        <a href="doctors.html"   class="sidebar-link"><span class="icon">👨‍⚕️</span> Doctors</a>
-        <a href="appointments.html" class="sidebar-link"><span class="icon">📅</span> Appointments</a>
-      </div>
-      <div class="sidebar-section"><div class="sidebar-section-label">Resources</div>
-        <a href="resources.html" class="sidebar-link active"><span class="icon">🛏️</span> Beds & Rooms</a>
-        <a href="equipment.html" class="sidebar-link"><span class="icon">🔧</span> Equipment</a>
-        <a href="admissions.html" class="sidebar-link"><span class="icon">🏥</span> Admissions</a>
-      </div>
-      <div class="sidebar-section"><div class="sidebar-section-label">Finance</div>
-        <a href="billing.html" class="sidebar-link"><span class="icon">💳</span> Billing</a>
-      </div>
-    </nav>
-    <div class="sidebar-footer">
-      <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;background:rgba(255,255,255,.04)">
-        <div style="width:34px;height:34px;border-radius:8px;background:var(--navy-light);display:flex;align-items:center;justify-content:center;font-size:14px">👤</div>
-        <div style="flex:1;overflow:hidden"><div style="font-size:.82rem;color:var(--white);font-weight:500" id="sb-user">Admin</div>
-        <div style="font-size:.72rem;color:var(--slate)">Super Admin</div></div>
-        <button onclick="Auth.clear(); window.location.href='login.html';" style="background:none;border:none;color:var(--slate);font-size:16px;cursor:pointer">⏻</button>
-      </div>
-    </div>
-  </aside>
+<body data-shell="staff" data-active="resources">
+<main class="main" id="main">
+<div class="page-head"><div><h1>Rooms and beds</h1><p>Capacity the admission desk can use.</p></div>
+  <div class="row"><button class="btn btn-secondary" id="new-bed">Add bed</button><button class="btn" id="new-room">Add room</button></div></div>
 
-  <main class="admin-main">
-    <div class="admin-topbar">
-      <div>
-        <div class="admin-page-title">Rooms & Beds</div>
-        <div class="admin-page-subtitle">Manage rooms and beds inventory</div>
-      </div>
-      <button class="btn btn-primary btn-sm" onclick="openRoomModal()">+ Add Room</button>
-    </div>
-
-    <div class="admin-content">
-      <div class="card" style="margin-bottom:28px">
-        <div class="card-header"><h4>🏢 Rooms</h4></div>
-        <div class="resource-grid" id="rooms"></div>
-      </div>
-
-      <div class="card">
-        <div class="card-header"><h4>🛏️ Beds</h4></div>
-        <div id="beds"></div>
-      </div>
-    </div>
-  </main>
-</div>
-
-<div id="roomModal" class="form-modal" onclick="if(event.target===this) closeRoomModal()">
-  <div class="form-modal-content">
-    <h3 style="margin-top:0" id="room-modal-title">Add Room</h3>
-    <div class="form-row"><div class="form-group"><label>Room Number *</label><input id="room-number" class="form-control" type="text"></div><div class="form-group"><label>Department *</label><select id="room-dept" class="form-control"></select></div></div>
-    <div class="form-row"><div class="form-group"><label>Room Type *</label><select id="room-type" class="form-control"><option value="">Select...</option><option>General</option><option>ICU</option><option>Emergency</option><option>Private</option><option>Semi-Private</option><option>Operation</option><option>Recovery</option></select></div><div class="form-group"><label>Total Beds *</label><input id="room-beds" class="form-control" type="number" min="1"></div></div>
-    <div class="form-row"><div class="form-group"><label>Floor</label><input id="room-floor" class="form-control" type="number"></div><div class="form-group"><label>Daily Rate</label><input id="room-rate" class="form-control" type="number" step="0.01"></div></div>
-    <div class="btn-group"><button class="btn btn-ghost" onclick="closeRoomModal()">Cancel</button><button class="btn btn-primary" onclick="saveRoomModal()">Save</button></div>
-  </div>
-</div>
-
-<script src="../js/app.js"></script>
+<div class="card" id="tabs"><div class="tabs" role="tablist"><button class="tab" role="tab">Rooms</button><button class="tab" role="tab">Beds</button></div>
+  <div class="tab-panel"><div class="table-wrap"><table class="data"><thead><tr><th>Room</th><th>Department</th><th>Type</th><th>Occupancy</th><th class="num">Daily rate</th><th></th></tr></thead><tbody id="rooms"></tbody></table></div></div>
+  <div class="tab-panel"><div class="table-wrap"><table class="data"><thead><tr><th>Bed</th><th>Room</th><th>Type</th><th>Status</th><th></th></tr></thead><tbody id="beds"></tbody></table></div></div>
+</div><div class="overlay" id="m-room"><form class="modal wide" id="f-m-room" novalidate>
+  <div class="modal-head"><h3 id="m-room-title">Add room</h3><button type="button" class="btn btn-ghost btn-sm" onclick="Modal.close('m-room')" aria-label="Close">×</button></div>
+  <div class="modal-body stack"><div id="m-room-error" class="form-error hidden" role="alert"></div><div class="form-grid">
+  <div class="field"><label for="r-num">Room number</label><input class="input" id="r-num" name="room_number" maxlength="20"></div>
+  <div class="field"><label for="r-type">Room type</label><select class="select" id="r-type" name="room_type"><option>General</option><option>ICU</option><option>Emergency</option><option>Private</option><option>Semi-Private</option><option>Operation</option><option>Recovery</option></select></div>
+  <div class="field"><label for="r-dept">Department</label><select class="select" id="r-dept" name="department_id"></select></div>
+  <div class="field"><label for="r-floor">Floor</label><input class="input num" id="r-floor" name="floor" type="number" min="0" max="50"></div>
+  <div class="field"><label for="r-beds">Number of beds</label><input class="input num" id="r-beds" name="total_beds" type="number" min="1" max="50" value="1"></div>
+  <div class="field"><label for="r-rate">Daily rate (PKR)</label><input class="input num" id="r-rate" name="daily_rate" type="number" min="0" value="0"></div>
+  <label class="row full small" id="r-auto-wrap"><input type="checkbox" id="r-auto" checked> Create the beds automatically</label>
+</div></div>
+  <div class="modal-foot"><button type="button" class="btn btn-secondary" onclick="Modal.close('m-room')">Cancel</button><button class="btn" id="save-room" type="submit">Save</button></div>
+</form></div><div class="overlay" id="m-bed"><form class="modal" id="f-m-bed" novalidate>
+  <div class="modal-head"><h3 id="m-bed-title">Add bed</h3><button type="button" class="btn btn-ghost btn-sm" onclick="Modal.close('m-bed')" aria-label="Close">×</button></div>
+  <div class="modal-body stack"><div id="m-bed-error" class="form-error hidden" role="alert"></div><div class="form-grid">
+  <div class="field"><label for="b-num">Bed number</label><input class="input" id="b-num" name="bed_number" maxlength="20"></div>
+  <div class="field"><label for="b-type">Bed type</label><select class="select" id="b-type" name="bed_type"><option>Standard</option><option>ICU</option><option>Pediatric</option><option>Bariatric</option><option>Electric</option></select></div>
+  <div class="field"><label for="b-room">Room</label><select class="select" id="b-room" name="room_id"></select></div>
+  <div class="field"><label for="b-status">Status</label><select class="select" id="b-status" name="status"><option>Available</option><option>Maintenance</option><option>Reserved</option></select></div>
+</div></div>
+  <div class="modal-foot"><button type="button" class="btn btn-secondary" onclick="Modal.close('m-bed')">Cancel</button><button class="btn" id="save-bed" type="submit">Save</button></div>
+</form></div>
+</main>
+<script src="/js/app.js"></script>
+<script src="/js/layout.js"></script>
 <script>
-Auth.requireAdmin();
-let rooms = [];
-let beds = [];
-let currentEditRoomId = null;
 
-async function loadDepartments() {
-  try {
-    const depts = await API.get('/resources/departments');
-    const select = document.getElementById('room-dept');
-    select.innerHTML = depts.map(d => `<option value="${d.Department_ID}">${d.Name}</option>`).join('');
-  } catch (e) { Toast.error('Failed to load departments'); }
-}
+  const me = window.currentUser; const isAdmin = me && ['Super Admin', 'Admin'].includes(me.role);
+  let rooms = [], beds = [], depts = [], roomEdit = null, bedEdit = null;
+  initTabs('tabs');
+  if (me) init();
+  async function init() {
+    depts = await API.get('/resources/departments').catch(() => []);
+    $('#r-dept').innerHTML = depts.map((d) => html`<option value="${d.Department_ID}">${d.Name}</option>`).join('');
+    load();
+  }
+  async function load() {
+    try { [rooms, beds] = await Promise.all([API.get('/resources/rooms'), API.get('/resources/beds')]); render(); } catch (e) { Toast.error(e.message); }
+  }
+  function render() {
+    setHTML('#rooms', rooms.length ? rooms.map((r) => { const pct = r.Total_Beds ? Math.round(r.Occupied_Beds / r.Total_Beds * 100) : 0; return html`<tr>
+      <td><div class="cell-main">${r.Room_Number}</div>${r.Is_Operational ? '' : html`<div class="cell-sub">Out of service</div>`}</td><td>${r.Department}</td><td>${r.Room_Type}</td>
+      <td style="min-width:160px"><div class="row-between small"><span class="num">${r.Occupied_Beds}/${r.Total_Beds} beds</span><span class="muted num">${pct}%</span></div><div class="meter ${pct > 85 ? 'bad' : pct > 60 ? 'warn' : ''}" style="margin-top:4px"><span style="width:${pct}%"></span></div></td>
+      <td class="num">${Fmt.currency(r.Daily_Rate)}</td>
+      <td><div class="actions"><button class="btn btn-sm btn-secondary" data-act="edit-room" data-id="${r.Room_ID}">Edit</button>${isAdmin ? html`<button class="btn btn-sm btn-danger" data-act="del-room" data-id="${r.Room_ID}">Delete</button>` : ''}</div></td></tr>`; }) : html`<tr><td colspan="6">${emptyState('No rooms yet', 'Add a room to start admitting patients.')}</td></tr>`);
+    setHTML('#beds', beds.length ? beds.map((b) => html`<tr><td class="cell-main">${b.Bed_Number}</td><td>${b.Room_Number} <span class="cell-sub">${b.Department}</span></td><td>${b.Bed_Type}</td><td>${Fmt.badge(b.Status)}</td>
+      <td><div class="actions"><button class="btn btn-sm btn-secondary" data-act="edit-bed" data-id="${b.Bed_ID}">Edit</button>${isAdmin ? html`<button class="btn btn-sm btn-danger" data-act="del-bed" data-id="${b.Bed_ID}">Delete</button>` : ''}</div></td></tr>`) : html`<tr><td colspan="5">${emptyState('No beds yet')}</td></tr>`);
+    $('#b-room').innerHTML = rooms.map((r) => html`<option value="${r.Room_ID}">${r.Room_Number} (${r.Department})</option>`).join('');
+  }
+  function openRoom(r) {
+    roomEdit = r ? r.Room_ID : null; $('#m-room-title').textContent = r ? `Edit room ${r.Room_Number}` : 'Add room';
+    const f = $('#f-m-room'); f.reset(); $('#m-room-error').classList.add('hidden'); $('#r-auto-wrap').classList.toggle('hidden', !!r); $('#r-dept').closest('.field').classList.toggle('hidden', !!r);
+    if (r) { f.elements.room_number.value = r.Room_Number; f.elements.room_type.value = r.Room_Type; f.elements.floor.value = r.Floor ?? ''; f.elements.total_beds.value = r.Total_Beds; f.elements.daily_rate.value = r.Daily_Rate; }
+    Modal.open('m-room');
+  }
+  function openBed(b) {
+    bedEdit = b ? b.Bed_ID : null; $('#m-bed-title').textContent = b ? `Edit bed ${b.Bed_Number}` : 'Add bed';
+    const f = $('#f-m-bed'); f.reset(); $('#m-bed-error').classList.add('hidden'); $('#b-room').closest('.field').classList.toggle('hidden', !!b);
+    if (b) { f.elements.bed_number.value = b.Bed_Number; f.elements.bed_type.value = b.Bed_Type; f.elements.status.value = b.Status === 'Occupied' ? 'Available' : b.Status; }
+    Modal.open('m-bed');
+  }
+  $('#new-room').onclick = () => openRoom(null); $('#new-bed').onclick = () => openBed(null);
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest('button[data-act]'); if (!b) return; const id = Number(b.dataset.id);
+    try {
+      if (b.dataset.act === 'edit-room') openRoom(rooms.find((x) => x.Room_ID === id));
+      if (b.dataset.act === 'edit-bed') openBed(beds.find((x) => x.Bed_ID === id));
+      if (b.dataset.act === 'del-room' && await confirmDialog('Delete this room? Rooms with beds or history cannot be deleted.', { confirmLabel: 'Delete', danger: true })) { await API.delete('/resources/rooms/' + id); Toast.success('Room deleted'); load(); }
+      if (b.dataset.act === 'del-bed' && await confirmDialog('Delete this bed?', { confirmLabel: 'Delete', danger: true })) { await API.delete('/resources/beds/' + id); Toast.success('Bed deleted'); load(); }
+    } catch (ex) { Toast.error(ex.message); }
+  });
+  $('#f-m-room').addEventListener('submit', async (e) => {
+    e.preventDefault(); const err = $('#m-room-error'); err.classList.add('hidden');
+    const v = formValues(e.target); ['floor', 'total_beds', 'daily_rate', 'department_id'].forEach((k) => { v[k] = v[k] === '' || v[k] === undefined ? null : Number(v[k]); });
+    if (v.floor === null) delete v.floor;
+    try {
+      await withBusy($('#save-room'), async () => {
+        if (roomEdit) { await API.put('/resources/rooms/' + roomEdit, v); }
+        else {
+          const made = await API.post('/resources/rooms', v);
+          if ($('#r-auto').checked) { const bedType = v.room_type === 'ICU' ? 'ICU' : 'Standard'; for (let i = 1; i <= v.total_beds; i++) await API.post('/resources/beds', { bed_number: `${v.room_number}-${i}`, bed_type: bedType, room_id: made.Room_ID }); }
+        }
+        Toast.success('Room saved'); Modal.close('m-room'); load();
+      });
+    } catch (ex) { err.textContent = ex.message; err.classList.remove('hidden'); }
+  });
+  $('#f-m-bed').addEventListener('submit', async (e) => {
+    e.preventDefault(); const err = $('#m-bed-error'); err.classList.add('hidden');
+    const v = formValues(e.target); v.room_id = Number(v.room_id);
+    try { await withBusy($('#save-bed'), async () => { if (bedEdit) { delete v.room_id; await API.put('/resources/beds/' + bedEdit, v); } else { delete v.status; await API.post('/resources/beds', v); } Toast.success('Bed saved'); Modal.close('m-bed'); load(); }); }
+    catch (ex) { err.textContent = ex.message; err.classList.remove('hidden'); }
+  });
 
-async function loadResources() {
-  try {
-    [rooms, beds] = await Promise.all([
-      API.get('/resources/rooms'),
-      API.get('/resources/beds')
-    ]);
-    renderRooms(rooms);
-    renderBeds(beds);
-  } catch (e) { Toast.error('Failed to load resources'); }
-}
-
-function renderRooms(list) {
-  const container = document.getElementById('rooms');
-  if (!list.length) { container.innerHTML = '<div style="padding:40px;text-align:center;color:var(--slate)">No rooms found</div>'; return; }
-  container.innerHTML = list.map(room => {
-    const fullyOccupied = Number(room.Available_Beds) === 0;
-    const badge = fullyOccupied ? 'badge-red' : Number(room.Occupied_Beds) > 0 ? 'badge-amber' : 'badge-green';
-    const statusText = fullyOccupied ? 'Occupied' : Number(room.Occupied_Beds) > 0 ? 'Partially occupied' : 'Available';
-    return `
-      <div class="room-card">
-        <div class="room-info">
-          <h4>${room.Room_Number}</h4>
-          <div class="room-meta">${room.Department} · ${room.Room_Type}</div>
-          <div class="room-meta">${room.Occupied_Beds}/${room.Total_Beds} beds occupied</div>
-          <div class="progress" style="margin-top:12px"><div class="progress-bar ${fullyOccupied ? 'red' : ''}" style="width:${room.Total_Beds ? Math.round((room.Occupied_Beds / room.Total_Beds) * 100) : 0}%"></div></div>
-        </div>
-        <div style="display:flex;flex-direction:column;gap:8px">
-          <span class="badge ${badge} badge-dot">${statusText}</span>
-          <button class="btn btn-sm btn-ghost" onclick="editRoom(${room.Room_ID})">✎ Edit</button>
-          <button class="btn btn-sm btn-ghost" onclick="deleteRoom(${room.Room_ID})" style="color:var(--red)">🗑 Delete</button>
-        </div>
-      </div>`;
-  }).join('');
-}
-
-function renderBeds(list) {
-  const container = document.getElementById('beds');
-  if (!list.length) { container.innerHTML = '<div style="padding:40px;text-align:center;color:var(--slate)">No beds found</div>'; return; }
-  container.innerHTML = list.map(b => {
-    const statusColor = b.Status === 'Available' ? 'badge-emerald' : b.Status === 'Occupied' ? 'badge-red' : 'badge-slate';
-    return `<div class="card" style="display:flex;justify-content:space-between;align-items:center;padding:12px">
-      <div><strong>${b.Room_Number}</strong> · Bed ${b.Bed_Number} · ${b.Bed_Type || 'Standard'}</div>
-      <div style="display:flex;gap:8px;align-items:center">
-        <span class="badge ${statusColor} badge-dot">${b.Status}</span>
-        <button class="btn btn-sm btn-ghost" onclick="deleteBed(${b.Bed_ID})">🗑</button>
-      </div>
-    </div>`;
-  }).join('');
-}
-
-function openRoomModal() {
-  currentEditRoomId = null;
-  document.getElementById('room-modal-title').textContent = 'Add Room';
-  document.getElementById('room-number').value = '';
-  document.getElementById('room-dept').value = '';
-  document.getElementById('room-type').value = '';
-  document.getElementById('room-beds').value = '2';
-  document.getElementById('room-floor').value = '';
-  document.getElementById('room-rate').value = '';
-  Modal.open('roomModal');
-}
-
-function closeRoomModal() { Modal.close('roomModal'); }
-
-async function editRoom(id) {
-  const room = rooms.find(r => r.Room_ID === id);
-  if (!room) return;
-  currentEditRoomId = id;
-  document.getElementById('room-modal-title').textContent = 'Edit Room';
-  document.getElementById('room-number').value = room.Room_Number;
-  document.getElementById('room-dept').value = room.Department_ID || '';
-  document.getElementById('room-type').value = room.Room_Type || '';
-  document.getElementById('room-beds').value = room.Total_Beds;
-  document.getElementById('room-floor').value = room.Floor || '';
-  document.getElementById('room-rate').value = room.Daily_Rate || '';
-  Modal.open('roomModal');
-}
-
-async function saveRoomModal() {
-  const data = {
-    room_number: document.getElementById('room-number').value,
-    room_type: document.getElementById('room-type').value,
-    department_id: parseInt(document.getElementById('room-dept').value),
-    floor: parseInt(document.getElementById('room-floor').value) || null,
-    total_beds: parseInt(document.getElementById('room-beds').value),
-    daily_rate: parseFloat(document.getElementById('room-rate').value) || 0
-  };
-  
-  if (!data.room_number || !data.room_type || !data.department_id || !data.total_beds) return Toast.error('Please fill required fields');
-  
-  try {
-    if (currentEditRoomId) {
-      await API.put(`/resources/rooms/${currentEditRoomId}`, data);
-      Toast.success('Room updated');
-    } else {
-      await API.post('/resources/rooms', data);
-      Toast.success('Room added');
-    }
-    closeRoomModal();
-    loadResources();
-  } catch (e) { Toast.error(e.message); }
-}
-
-async function deleteRoom(id) {
-  if (!confirm('Delete this room?')) return;
-  try {
-    await API.delete(`/resources/rooms/${id}`);
-    Toast.success('Room deleted');
-    loadResources();
-  } catch (e) { Toast.error(e.message); }
-}
-
-async function deleteBed(id) {
-  if (!confirm('Delete this bed?')) return;
-  try {
-    await API.delete(`/resources/beds/${id}`);
-    Toast.success('Bed deleted');
-    loadResources();
-  } catch (e) { Toast.error(e.message); }
-}
-
-loadDepartments();
-loadResources();
 </script>
 </body>
 </html>

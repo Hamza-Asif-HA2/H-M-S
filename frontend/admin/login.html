@@ -1,57 +1,49 @@
-<!doctype html>
-<html>
+<!DOCTYPE html>
+<html lang="en">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Admin Login — MediCore</title>
-  <link rel="stylesheet" href="../main.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Staff sign in</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap">
+  <link rel="stylesheet" href="/main.css">
 </head>
-<body>
-  <nav class="navbar">
-    <div class="container nav-inner">
-      <a href="../index.html" class="nav-logo">
-        <div class="nav-logo-icon">🏥</div>
-        <span class="nav-logo-text">Medi<span>Core</span></span>
-      </a>
-      <ul class="nav-links">
-        <li><a href="../index.html">Home</a></li>
-        <li><a href="../about.html">About</a></li>
-        <li><a href="../appointment.html">Appointment</a></li>
-        <li><a href="../contact.html">Contact</a></li>
-      </ul>
-      <div class="nav-cta">
-        <a href="../patient/patient-portal.html" class="btn btn-ghost btn-sm">Patient Login</a>
-        <a href="../patient/patient-register.html" class="btn btn-emerald btn-sm">Patient Register</a>
-        <a href="../doctor/doctor-login.html" class="btn btn-ghost btn-sm">Doctor Portal</a>
-        <a href="dashboard.html" class="btn btn-primary btn-sm">Admin Panel</a>
-      </div>
-      <button class="nav-hamburger" aria-label="Menu">
-        <span></span><span></span><span></span>
-      </button>
-    </div>
-  </nav>
+<body >
+<div class="auth-wrap">
+  <aside class="auth-side">
+    <a class="brand" href="/index.html"><span class="brand-mark" id="brand-icon"></span>MediCore</a>
+    <div><h2>Run the hospital from one screen</h2><p>Admissions, appointments, billing and resources for administrators, front desk and finance.</p></div>
+    <p class="small" style="opacity:.75">MediCore Hospital Management</p>
+  </aside>
+  <main class="auth-main" id="main"><div class="auth-card">
+  <div><h1 style="font-size:1.7rem">Staff sign in</h1><p class="muted" style="margin-top:6px">Use the account your administrator gave you.</p></div>
+  <form id="login-form" class="stack" novalidate>
+    <div id="login-error" class="form-error hidden" role="alert"></div>
+    <div class="field"><label for="u">Username</label><input class="input" id="u" autocomplete="username" required></div>
+    <div class="field"><label for="p">Password</label><input class="input" id="p" type="password" autocomplete="current-password" required></div>
+    <button class="btn btn-lg btn-block" id="login-btn" type="submit">Sign in</button>
+  </form>
+  <div class="auth-links"><a href="/doctor/doctor-login.html">Doctor sign in</a><a href="/patient/patient-portal.html">Patient portal</a></div></div></main>
+</div>
+<script src="/js/app.js"></script>
+<script>
 
-  <div class="container" style="max-width:420px;margin:80px auto">
-    <div style="margin-bottom:12px">
-      <a href="javascript:history.back()" class="btn btn-ghost">← Back</a>
-    </div>
-    <div class="card" style="padding:28px">
-      <h2>Admin Login</h2>
-      <div class="form-group"><label>Username</label><input id="a-user" class="form-control"/></div>
-      <div class="form-group"><label>Password</label><input id="a-pass" type="password" class="form-control"/></div>
-      <div style="margin-top:12px"><button class="btn btn-primary" onclick="adminLogin()">Login</button></div>
-    </div>
-  </div>
-  <script src="../js/app.js"></script>
-  <script>
-    async function adminLogin(){
-      const u = document.getElementById('a-user').value; const p = document.getElementById('a-pass').value;
-      if(!u||!p) return Toast.error('Enter credentials');
-      try{
-        const res = await API.post('/auth/admin/login',{ username:u, password:p });
-        Auth.setSession(res.token, res.user);
-        window.location.href = 'dashboard.html';
-      }catch(e){ Toast.error(e.message); }
-    }
-  </script>
+  setHTML('#brand-icon', icon('pulse'));
+  if (Auth.isLoggedIn() && Auth.getUser() && Auth.group(Auth.getUser().role) === 'staff') location.replace(Auth.homeFor(Auth.getUser().role));
+  const form = $('#login-form');
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const err = $('#login-error'); err.classList.add('hidden');
+    try {
+      await withBusy($('#login-btn'), async () => {
+        const data = await API.post('/auth/admin/login', { username: $('#u').value.trim(), password: $('#p').value });
+        Auth.setSession(data.token, data.user);
+        location.href = Auth.safeNext(Auth.homeFor(data.user.role));
+      });
+    } catch (ex) { err.textContent = ex.message; err.classList.remove('hidden'); }
+  });
+
+</script>
 </body>
 </html>

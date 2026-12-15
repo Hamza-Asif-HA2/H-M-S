@@ -3,376 +3,78 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>MediCore HMS — Smart Resource Hospital Management</title>
-  <link rel="stylesheet" href="./main.css">
-  <style>
-    /* ===== HERO VISUAL ===== */
-    .hero-visual {
-      position: absolute; right: 5%; top: 50%; transform: translateY(-50%);
-      width: min(420px, 40vw); pointer-events: none;
-      display: none;
-    }
-    @media(min-width:900px){ .hero-visual{ display: block; } }
-    .hero-card-float {
-      background: var(--card-bg); border: 1px solid var(--border); border-radius: var(--radius-lg);
-      padding: 20px; backdrop-filter: blur(12px);
-      animation: float 4s ease-in-out infinite;
-    }
-    .hero-card-float:nth-child(2){ animation-delay:1s; margin-top:-40px; margin-left: 60px; }
-    .hero-card-float:nth-child(3){ animation-delay:2s; margin-top:-20px; }
-    .hc-label { font-size:0.7rem; color: var(--slate); text-transform:uppercase; letter-spacing:.1em; margin-bottom:8px; }
-    .hc-val   { font-family:var(--font-display); font-size:1.4rem; font-weight:700; color:var(--white); }
-    .hc-sub   { font-size:0.75rem; color:var(--emerald); margin-top:4px; }
-    .hc-mini  { display:flex; gap:6px; margin-top:10px; }
-    .hc-bed   { flex:1; height:8px; border-radius:4px; }
-    .hc-bed.occ  { background:var(--red); }
-    .hc-bed.avail{ background:var(--emerald); }
-
-    /* ===== FEATURES ===== */
-    .features-section { background: var(--navy-mid); }
-    .feature-card {
-      background: var(--card-bg); border:1px solid var(--border); border-radius:var(--radius);
-      padding:32px 28px; transition:var(--transition);
-    }
-    .feature-card:hover { border-color:rgba(0,200,150,.3); transform:translateY(-4px); }
-    .feature-icon { font-size:36px; margin-bottom:20px; display:block; }
-    .feature-card h3 { margin-bottom:10px; }
-
-    /* ===== DOCTORS ===== */
-    .doctor-card {
-      background:var(--card-bg); border:1px solid var(--border); border-radius:var(--radius);
-      padding:28px; text-align:center; transition:var(--transition);
-    }
-    .doctor-card:hover { border-color:rgba(0,200,150,.25); transform:translateY(-4px); }
-    .doctor-avatar {
-      width:80px; height:80px; border-radius:50%; margin:0 auto 16px;
-      background: linear-gradient(135deg, var(--navy-light), var(--emerald-dim));
-      display:flex; align-items:center; justify-content:center;
-      font-family:var(--font-display); font-size:1.8rem; color:var(--white); font-weight:700;
-      border:3px solid var(--border);
-    }
-    .doctor-name { font-weight:700; margin-bottom:4px; font-size:1rem; }
-    .doctor-spec { color:var(--emerald); font-size:0.82rem; margin-bottom:12px; }
-    .doctor-dept { color:var(--slate); font-size:0.78rem; }
-    .doctor-avail { margin-top:12px; }
-
-    /* ===== HOW IT WORKS ===== */
-    .steps-grid { display:grid; grid-template-columns: repeat(4,1fr); gap:20px; position:relative; }
-    .steps-grid::before {
-      content:''; position:absolute; top:32px; left:10%; right:10%; height:2px;
-      background: linear-gradient(90deg, var(--emerald), transparent);
-      z-index:0;
-    }
-    .step-card { text-align:center; position:relative; z-index:1; }
-    .step-num {
-      width:64px; height:64px; border-radius:50%; margin:0 auto 20px;
-      background:var(--navy-mid); border:2px solid var(--emerald);
-      display:flex; align-items:center; justify-content:center;
-      font-family:var(--font-display); font-size:1.4rem; font-weight:800; color:var(--emerald);
-    }
-    .step-card h4 { margin-bottom:8px; }
-
-    /* ===== CTA SECTION ===== */
-    .cta-section {
-      background: linear-gradient(135deg, var(--navy-light), var(--navy-mid));
-      border-top:1px solid var(--border); border-bottom:1px solid var(--border);
-      text-align:center; padding:80px 0;
-    }
-    .cta-section h2 { margin-bottom:16px; }
-    .cta-section p  { max-width:480px; margin:0 auto 36px; }
-
-    @media(max-width:768px){
-      .steps-grid{ grid-template-columns:1fr 1fr; }
-      .steps-grid::before{ display:none; }
-    }
-    @media(max-width:480px){
-      .steps-grid{ grid-template-columns:1fr; }
-    }
-  </style>
+  <title>MediCore Hospital</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap">
+  <link rel="stylesheet" href="/main.css">
 </head>
-<body>
-
-<!-- NAVBAR -->
-<nav class="navbar">
-  <div class="container nav-inner">
-    <a href="index.html" class="nav-logo">
-      <div class="nav-logo-icon">🏥</div>
-      <span class="nav-logo-text">Medi<span>Core</span></span>
-    </a>
-    <ul class="nav-links">
-      <li><a href="index.html" class="active">Home</a></li>
-      <li><a href="about.html">About</a></li>
-      <li><a href="appointment.html">Appointment</a></li>
-      <li><a href="contact.html">Contact</a></li>
-    </ul>
-    <div class="nav-cta">
-      <a href="patient/patient-portal.html" class="btn btn-ghost btn-sm">Patient Login</a>
-      <a href="patient/patient-register.html" class="btn btn-emerald btn-sm">Patient Register</a>
-      <a href="doctor/doctor-login.html" class="btn btn-ghost btn-sm">Doctor Portal</a>
-      <a href="admin/dashboard.html" class="btn btn-primary btn-sm">Admin Panel</a>
-    </div>
-    <button class="nav-hamburger" aria-label="Menu">
-      <span></span><span></span><span></span>
-    </button>
-  </div>
-</nav>
-
-<!-- HERO -->
-<section class="hero">
-  <div class="hero-bg"></div>
-  <div class="hero-grid"></div>
-  <div class="container">
-    <div class="hero-content">
-      <div class="hero-badge">
-        <span class="dot"></span>
-        Smart Resource Allocation System
-      </div>
-        <h1 data-animate>Hospital Care,<br><em>Intelligently</em><br>Managed.</h1>
-        <p data-animate class="section-desc">Dynamic resource allocation — rooms, beds, and equipment assigned automatically. Real-time occupancy tracking prevents overbooking. Our system streamlines admissions, auto-assigns critical devices like ventilators and O2 concentrators, and keeps billing and prescriptions in-sync with clinical events.</p>
-        <p data-animate style="margin-top:8px;color:var(--white-dim)">New: Occupancy alerts, quick-admit workflow, and live equipment monitoring. Try the Admin Dashboard to see dynamic allocations in action.</p>
-      <div class="hero-actions">
-        <a href="appointment.html" class="btn btn-primary btn-lg">Book Appointment</a>
-        <a href="patient/patient-portal.html" class="btn btn-outline btn-lg">Patient Portal</a>
-      </div>
-      <div class="hero-stats">
-        <div class="hero-stat-item">
-          <div class="hero-stat-num" id="stat-patients">1,200+</div>
-          <div class="hero-stat-label">Patients Served</div>
-        </div>
-        <div class="hero-stat-item">
-          <div class="hero-stat-num">8</div>
-          <div class="hero-stat-label">Departments</div>
-        </div>
-        <div class="hero-stat-item">
-          <div class="hero-stat-num">24/7</div>
-          <div class="hero-stat-label">Emergency Care</div>
-        </div>
-        <div class="hero-stat-item">
-          <div class="hero-stat-num" id="stat-beds">—</div>
-          <div class="hero-stat-label">Beds Available</div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Floating cards visual -->
-  <div class="hero-visual">
-    <div class="hero-card-float">
-      <div class="hc-label">🔴 ICU Occupancy</div>
-      <div class="hc-val">ICU-201</div>
-      <div class="hc-sub">↑ 2 beds just freed</div>
-      <div class="hc-mini">
-        <div class="hc-bed occ"></div><div class="hc-bed occ"></div>
-        <div class="hc-bed occ"></div><div class="hc-bed avail"></div>
-        <div class="hc-bed avail"></div><div class="hc-bed avail"></div>
-      </div>
-    </div>
-    <div class="hero-card-float">
-      <div class="hc-label">⚡ Auto-Assigned</div>
-      <div class="hc-val">O2 Concentrator</div>
-      <div class="hc-sub">→ Patient #1042 · ICU Bed</div>
-    </div>
-    <div class="hero-card-float">
-      <div class="hc-label">📅 Today</div>
-      <div class="hc-val" id="hero-appt-count">—</div>
-      <div class="hc-sub">appointments scheduled</div>
-    </div>
-  </div>
-</section>
-
-<!-- FEATURES -->
-<section class="section features-section">
-  <div class="container">
-    <div style="text-align:center;margin-bottom:56px">
-      <span class="section-label">What We Offer</span>
-      <h2 class="section-title">Built Around Real<br>Hospital Needs</h2>
-    </div>
-    <div class="grid-3">
-      <div class="feature-card">
-        <span class="feature-icon">🧠</span>
-        <h3>Smart Bed Allocation</h3>
-        <p>System automatically finds the nearest available specialized bed in the right department and assigns it to the patient in real time.</p>
-      </div>
-      <div class="feature-card">
-        <span class="feature-icon">🔧</span>
-        <h3>Auto Equipment Assignment</h3>
-        <p>ICU admissions trigger automatic O2 concentrator assignment. Ventilators, ECG monitors and more tracked live — released on discharge.</p>
-      </div>
-      <div class="feature-card">
-        <span class="feature-icon">📊</span>
-        <h3>Occupancy Dashboard</h3>
-        <p>Real-time visual dashboard shows department-by-department bed occupancy with color-coded alerts preventing overbooking.</p>
-      </div>
-      <div class="feature-card">
-        <span class="feature-icon">🛡️</span>
-        <h3>Conflict-Free Booking</h3>
-        <p>Database triggers prevent double-booking the same doctor or room at the same time slot — enforced at the SQL layer.</p>
-      </div>
-      <div class="feature-card">
-        <span class="feature-icon">🧑‍⚕️</span>
-        <h3>Patient Portal</h3>
-        <p>Patients access their prescriptions, current treatment plan, medical history, and billing summary through a secure personal portal.</p>
-      </div>
-      <div class="feature-card">
-        <span class="feature-icon">💳</span>
-        <h3>Integrated Billing</h3>
-        <p>Auto-calculated bills covering room charges, doctor fees, and equipment usage. Accept cash, card, or online — track balance in real time.</p>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- HOW IT WORKS -->
-<section class="section">
-  <div class="container">
-    <div style="text-align:center;margin-bottom:56px">
-      <span class="section-label">Process</span>
-      <h2>How It Works</h2>
-    </div>
-    <div class="steps-grid">
-      <div class="step-card">
-        <div class="step-num">1</div>
-        <h4>Patient Arrives</h4>
-        <p>Register patient with ID, blood group, and contact details in the system.</p>
-      </div>
-      <div class="step-card">
-        <div class="step-num">2</div>
-        <h4>Auto Allocation</h4>
-        <p>System finds nearest available bed of the right type and auto-assigns needed equipment.</p>
-      </div>
-      <div class="step-card">
-        <div class="step-num">3</div>
-        <h4>Treatment Tracked</h4>
-        <p>Doctors add prescriptions and medical history. Patient portal updates live.</p>
-      </div>
-      <div class="step-card">
-        <div class="step-num">4</div>
-        <h4>Discharge & Bill</h4>
-        <p>On discharge, beds and equipment are freed automatically. Bill is generated instantly.</p>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- DOCTORS -->
-<section class="section features-section">
-  <div class="container">
-    <div class="flex-between" style="margin-bottom:40px;flex-wrap:wrap;gap:16px">
+<body data-public data-active="home">
+<main id="main">
+  <section class="hero">
+    <div class="container hero-grid">
       <div>
-        <span class="section-label">Our Team</span>
-        <h2>Expert Doctors</h2>
+        <span class="eyebrow">Lahore General Campus</span>
+        <h1>From booking to billing, one clear record.</h1>
+        <p class="lead">MediCore connects appointments, admissions, prescriptions and bills, so patients know what happens next and staff always see the same facts.</p>
+        <div class="row" style="margin-top:24px">
+          <a class="btn btn-lg" href="/appointment-booking.html">Book an appointment</a>
+          <a class="btn btn-secondary btn-lg" href="/patient/patient-portal.html">Open patient portal</a>
+        </div>
       </div>
-      <a href="appointment.html" class="btn btn-outline">Book an Appointment →</a>
+      <div class="card snapshot" aria-label="How a visit works">
+        <div class="row-between"><strong class="small muted">A typical visit</strong><span class="badge badge-ok">Paid</span></div>
+        <div class="row" style="gap:14px;align-items:flex-start">
+          <span class="avatar">1</span>
+          <div><div class="cell-main">Consultation, Dr. Bilal Hussain</div><div class="cell-sub">Cardiology, 10:30 · Fee PKR 1,000</div></div>
+        </div>
+        <div class="row" style="gap:14px;align-items:flex-start">
+          <span class="avatar">2</span>
+          <div><div class="cell-main">Prescription #1042</div><div class="cell-sub">Atorvastatin 20 mg · 30 tablets, once at night</div></div>
+        </div>
+        <div class="row" style="gap:14px;align-items:flex-start">
+          <span class="avatar">3</span>
+          <div><div class="cell-main">Pharmacy bill</div><div class="cell-sub">Created from the prescription. Pay at the desk, download the PDF.</div></div>
+        </div>
+      </div>
     </div>
-    <div class="grid-4" id="doctors-grid">
-      <!-- Populated by JS -->
-      <div class="doctor-card skeleton">Loading...</div>
-    </div>
-  </div>
-</section>
+  </section>
 
-<!-- CTA -->
-<section class="cta-section">
-  <div class="container">
-    <h2>Need Immediate Care?</h2>
-    <p>Book an appointment online or visit our emergency department — open 24 hours.</p>
-    <div class="flex" style="justify-content:center;gap:16px;flex-wrap:wrap">
-      <a href="appointment.html" class="btn btn-primary btn-lg">Book Appointment</a>
-      <a href="contact.html" class="btn btn-outline btn-lg">Contact Us</a>
+  <section class="section alt">
+    <div class="container">
+      <div class="section-head"><h2>What the system keeps in order</h2><p>Each part of a hospital stay is recorded once and shown to the people who need it.</p></div>
+      <div class="grid grid-3">
+        <div class="card feature"><span class="icon-box" id="i-cal"></span><h3>Appointments without clashes</h3><p>Doctors publish their weekly hours. Booked slots disappear, so two patients never get the same time.</p></div>
+        <div class="card feature"><span class="icon-box" id="i-bed"></span><h3>Beds and equipment</h3><p>Admissions pick a free bed and reserve equipment such as ventilators. Discharge releases both.</p></div>
+        <div class="card feature"><span class="icon-box" id="i-pill"></span><h3>Prescriptions by medicine name</h3><p>Doctors search a medicine catalogue. Patients see each medicine, dose and duration in their portal.</p></div>
+        <div class="card feature"><span class="icon-box" id="i-rec"></span><h3>Bills by type</h3><p>Consultation, admission, pharmacy, lab, procedure and emergency bills each carry line items and payment history.</p></div>
+        <div class="card feature"><span class="icon-box" id="i-shield"></span><h3>Role-based access</h3><p>Patients see only their own record. Front desk, finance, doctors and administrators each get their own tools.</p></div>
+        <div class="card feature"><span class="icon-box" id="i-file"></span><h3>PDF records</h3><p>Download bills, prescriptions and a patient report whenever you need a copy.</p></div>
+      </div>
     </div>
-  </div>
-</section>
+  </section>
 
-<!-- FOOTER -->
-<footer>
-  <div class="container">
-    <div class="footer-grid">
-      <div class="footer-brand">
-        <a href="index.html" class="nav-logo">
-          <div class="nav-logo-icon">🏥</div>
-          <span class="nav-logo-text">Medi<span>Core</span></span>
-        </a>
-        <p>Smart Resource Hospital Management System — dynamic bed and equipment allocation for modern healthcare.</p>
-      </div>
-      <div class="footer-links">
-        <h5>Quick Links</h5>
-        <ul>
-          <li><a href="index.html">Home</a></li>
-          <li><a href="about.html">About Us</a></li>
-          <li><a href="appointment.html">Appointment</a></li>
-          <li><a href="contact.html">Contact</a></li>
-        </ul>
-      </div>
-      <div class="footer-links">
-        <h5>Patient</h5>
-        <ul>
-          <li><a href="patient/patient-portal.html">Patient Login</a></li>
-          <li><a href="patient/patient-register.html">Register</a></li>
-          <li><a href="appointment-booking.html">Book Online</a></li>
-          <li><a href="contact.html">Emergency</a></li>
-        </ul>
-      </div>
-      <div class="footer-links">
-        <h5>Doctor</h5>
-        <ul>
-          <li><a href="doctor/doctor-login.html">Doctor Portal</a></li>
-          <li><a href="doctor/doctor-desk.html">Doctor Desk</a></li>
-        </ul>
-      </div>
-      <div class="footer-links">
-        <h5>Admin</h5>
-        <ul>
-          <li><a href="admin/dashboard.html">Dashboard</a></li>
-          <li><a href="admin/patients.html">Patients</a></li>
-          <li><a href="admin/resources.html">Resources</a></li>
-        </ul>
-      </div>
+  <section class="section">
+    <div class="container">
+      <div class="row-between section-head" style="max-width:none"><div><h2>Our doctors</h2><p>Choose a specialist when you book.</p></div><a class="btn btn-secondary" href="/appointment-booking.html">Book with a doctor</a></div>
+      <div class="grid grid-3" id="doctors"><div class="skeleton" style="height:84px"></div><div class="skeleton" style="height:84px"></div><div class="skeleton" style="height:84px"></div></div>
     </div>
-    <div class="footer-bottom">
-      <span>© 2026 MediCore HMS · All rights reserved</span>
-      <span>Built with ❤️ for smart healthcare</span>
-    </div>
-  </div>
-</footer>
-
-<script src="js/app.js"></script>
+  </section>
+</main>
+<script src="/js/app.js"></script>
+<script src="/js/layout.js"></script>
 <script>
-// Load live data on homepage
-async function loadHomeData() {
-  try {
-    // Available beds count
-    const beds = await API.get('/resources/beds/available');
-    document.getElementById('stat-beds').textContent = beds.length + '+';
-  } catch {}
-
-  try {
-    // Load doctors
-    const doctors = await API.get('/doctors');
-    const grid = document.getElementById('doctors-grid');
-    grid.innerHTML = '';
-    const initials = name => name.split(' ').filter(w=>w.match(/Dr\.|[A-Z]/)).slice(-2).map(w=>w[0]).join('');
-    doctors.slice(0, 8).forEach(d => {
-      grid.innerHTML += `
-        <div class="doctor-card">
-          <div class="doctor-avatar">${initials(d.Full_Name)}</div>
-          <div class="doctor-name">${d.Full_Name}</div>
-          <div class="doctor-spec">${d.Specialization}</div>
-          <div class="doctor-dept">${d.Department}</div>
-          <div class="doctor-avail">
-            <span class="badge ${d.Is_Available ? 'badge-green' : 'badge-red'} badge-dot">
-              ${d.Is_Available ? 'Available' : 'Unavailable'}
-            </span>
-          </div>
-        </div>`;
-    });
-  } catch {
-    document.getElementById('doctors-grid').innerHTML = 
-      `<div class="card" style="grid-column:1/-1;text-align:center;padding:40px">
-        <p>Connect backend to load live doctor data</p>
-      </div>`;
-  }
-}
-loadHomeData();
+  const slots = { 'i-cal': 'calendar', 'i-bed': 'bed', 'i-pill': 'pill', 'i-rec': 'receipt', 'i-shield': 'shield', 'i-file': 'file' };
+  Object.entries(slots).forEach(([id, name]) => setHTML('#' + id, icon(name)));
+  API.get('/doctors').then((docs) => {
+    const list = docs.slice(0, 6);
+    setHTML('#doctors', list.length ? list.map((d) => html`
+      <div class="card doctor-card">
+        <span class="avatar lg">${Fmt.initials(d.Full_Name)}</span>
+        <div><div class="cell-main">${d.Full_Name}</div><div class="cell-sub">${d.Specialization}</div>
+        <div style="margin-top:6px">${d.Is_Available ? Fmt.badge('Available') : Fmt.badge('Maintenance', 'Away')}</div></div>
+      </div>`) : emptyState('No doctors listed yet'));
+  }).catch(() => setHTML('#doctors', emptyState('Doctors could not be loaded', 'Please refresh the page.')));
 </script>
 </body>
 </html>

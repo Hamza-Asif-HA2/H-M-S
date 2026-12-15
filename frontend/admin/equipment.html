@@ -3,193 +3,73 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Equipment — MediCore Admin</title>
-  <link rel="stylesheet" href="../main.css">
-  <style>
-    .equip-card { display:grid; grid-template-columns:1fr auto; gap:16px; padding:16px; background:var(--card-bg); border:1px solid var(--border); border-radius:var(--radius); align-items:center; }
-    .equip-info h4 { margin:0; color:var(--white); }
-    .equip-meta { font-size:.85rem; color:var(--slate); margin-top:4px; }
-    .status-badge { display:inline-block; padding:4px 8px; border-radius:4px; font-size:.75rem; font-weight:600; }
-    .form-modal { display:none; position:fixed; inset:0; background:rgba(0,0,0,.5); z-index:100; align-items:center; justify-content:center; }
-    .form-modal.open { display:flex; }
-    .form-modal-content { background:var(--bg); border:1px solid var(--border); border-radius:var(--radius); padding:24px; max-width:600px; width:90%; max-height:90vh; overflow-y:auto; }
-    .form-row { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:16px; }
-    .form-row.full { grid-template-columns:1fr; }
-    .form-group { display:flex; flex-direction:column; }
-    .form-group label { font-size:.85rem; color:var(--slate); margin-bottom:6px; font-weight:500; }
-    .form-control { padding:8px 12px; background:rgba(255,255,255,.04); border:1px solid var(--border); border-radius:6px; color:var(--white); font-size:.9rem; }
-    .form-control:focus { outline:none; border-color:var(--emerald); }
-    .btn-group { display:flex; gap:8px; margin-top:20px; justify-content:flex-end; }
-  </style>
+  <title>Equipment</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap">
+  <link rel="stylesheet" href="/main.css">
 </head>
-<body>
-<div class="admin-layout">
-  <aside class="sidebar" id="sidebar">
-    <div class="sidebar-header"><a href="../index.html" class="nav-logo"><div class="nav-logo-icon">🏥</div><span class="nav-logo-text">Medi<span>Core</span></span></a></div>
-    <nav class="sidebar-nav">
-      <div class="sidebar-section"><div class="sidebar-section-label">Main</div>
-        <a href="dashboard.html" class="sidebar-link"><span class="icon">📊</span> Dashboard</a>
-        <a href="patients.html"  class="sidebar-link"><span class="icon">🧑‍⚕️</span> Patients</a>
-        <a href="doctors.html"   class="sidebar-link"><span class="icon">👨‍⚕️</span> Doctors</a>
-        <a href="appointments.html" class="sidebar-link"><span class="icon">📅</span> Appointments</a>
-      </div>
-      <div class="sidebar-section"><div class="sidebar-section-label">Resources</div>
-        <a href="resources.html" class="sidebar-link"><span class="icon">🛏️</span> Beds & Rooms</a>
-        <a href="equipment.html" class="sidebar-link active"><span class="icon">🔧</span> Equipment</a>
-        <a href="admissions.html" class="sidebar-link"><span class="icon">🏥</span> Admissions</a>
-      </div>
-      <div class="sidebar-section"><div class="sidebar-section-label">Finance</div>
-        <a href="billing.html" class="sidebar-link"><span class="icon">💳</span> Billing</a>
-      </div>
-    </nav>
-    <div class="sidebar-footer">
-      <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;background:rgba(255,255,255,.04)">
-        <div style="width:34px;height:34px;border-radius:8px;background:var(--navy-light);display:flex;align-items:center;justify-content:center;font-size:14px">👤</div>
-        <div style="flex:1;overflow:hidden"><div style="font-size:.82rem;color:var(--white);font-weight:500" id="sb-user">Admin</div>
-        <div style="font-size:.72rem;color:var(--slate)">Super Admin</div></div>
-        <button onclick="Auth.clear(); window.location.href='login.html';" style="background:none;border:none;color:var(--slate);font-size:16px;cursor:pointer">⏻</button>
-      </div>
-    </div>
-  </aside>
+<body data-shell="staff" data-active="equipment">
+<main class="main" id="main">
+<div class="page-head"><div><h1>Equipment</h1><p>Track what is free, in use or in maintenance.</p></div><button class="btn" id="new-btn">Add equipment</button></div>
 
-  <main class="admin-main">
-    <div class="admin-topbar">
-      <div>
-        <div class="admin-page-title">Equipment</div>
-        <div class="admin-page-subtitle">Manage hospital equipment and inventory</div>
-      </div>
-      <div style="display:flex;gap:8px"><select id="filter-status" class="form-control" onchange="loadEquipment()" style="width:150px"><option value="">All Status</option><option value="Available">Available</option><option value="In Use">In Use</option><option value="Maintenance">Maintenance</option></select><button class="btn btn-primary btn-sm" onclick="openEquipModal()">+ Add Equipment</button></div>
-    </div>
-
-    <div class="admin-content">
-      <div class="card">
-        <div id="equip-list"></div>
-      </div>
-    </div>
-  </main>
-</div>
-
-<div id="equipModal" class="form-modal" onclick="if(event.target===this) closeEquipModal()">
-  <div class="form-modal-content">
-    <h3 style="margin-top:0" id="modal-title">Add Equipment</h3>
-    <div class="form-row"><div class="form-group"><label>Equipment Name *</label><input id="eq-name" class="form-control" type="text"></div><div class="form-group"><label>Type *</label><input id="eq-type" class="form-control" type="text" placeholder="e.g., Ventilator"></div></div>
-    <div class="form-row"><div class="form-group"><label>Serial Number</label><input id="eq-serial" class="form-control" type="text"></div><div class="form-group"><label>Department</label><select id="eq-dept" class="form-control"></select></div></div>
-    <div class="form-row"><div class="form-group"><label>Status</label><select id="eq-status" class="form-control"><option>Available</option><option>In Use</option><option>Maintenance</option></select></div><div class="form-group"><label>Purchase Date</label><input id="eq-purchase" class="form-control" type="date"></div></div>
-    <div class="form-row full"><div class="form-group"><label>Notes</label><textarea id="eq-notes" class="form-control" rows="3"></textarea></div></div>
-    <div class="btn-group"><button class="btn btn-ghost" onclick="closeEquipModal()">Cancel</button><button class="btn btn-primary" onclick="saveEquipModal()">Save</button></div>
-  </div>
-</div>
-
-<script src="../js/app.js"></script>
+<div class="grid grid-4" id="tiles"></div>
+<div class="card" style="margin-top:16px"><div class="toolbar"><input class="input search" id="q" type="search" placeholder="Search name, type or serial" aria-label="Search equipment"><select class="select" id="f-status" aria-label="Status"><option value="">All statuses</option><option>Available</option><option>In-Use</option><option>Maintenance</option><option>Retired</option></select></div>
+<div class="table-wrap"><table class="data"><thead><tr><th>Equipment</th><th>Type</th><th>Serial</th><th>Department</th><th>Status</th><th></th></tr></thead><tbody id="body"></tbody></table></div></div><div class="overlay" id="m-eq"><form class="modal wide" id="f-m-eq" novalidate>
+  <div class="modal-head"><h3 id="m-eq-title">Add equipment</h3><button type="button" class="btn btn-ghost btn-sm" onclick="Modal.close('m-eq')" aria-label="Close">×</button></div>
+  <div class="modal-body stack"><div id="m-eq-error" class="form-error hidden" role="alert"></div><div class="form-grid">
+  <div class="field"><label for="e-name">Name</label><input class="input" id="e-name" name="name" maxlength="100"></div>
+  <div class="field"><label for="e-type">Type</label><input class="input" id="e-type" name="equipment_type" maxlength="100" list="e-types" placeholder="Ventilator, ECG Monitor..."><datalist id="e-types"><option>Ventilator</option><option>O2 Concentrator</option><option>ECG Monitor</option><option>Defibrillator</option><option>Infusion Pump</option><option>Ultrasound</option></datalist></div>
+  <div class="field"><label for="e-serial">Serial number</label><input class="input" id="e-serial" name="serial_number" maxlength="100"></div>
+  <div class="field"><label for="e-dept">Department</label><select class="select" id="e-dept" name="department_id"><option value="">None</option></select></div>
+  <div class="field"><label for="e-status">Status</label><select class="select" id="e-status" name="status"><option>Available</option><option>In-Use</option><option>Maintenance</option><option>Retired</option></select></div>
+  <div class="field"><label for="e-date">Purchase date</label><input class="input" id="e-date" name="purchase_date" type="date"></div>
+  <div class="field full"><label for="e-notes">Notes</label><input class="input" id="e-notes" name="notes" maxlength="500"></div>
+</div></div>
+  <div class="modal-foot"><button type="button" class="btn btn-secondary" onclick="Modal.close('m-eq')">Cancel</button><button class="btn" id="save-eq" type="submit">Save</button></div>
+</form></div>
+</main>
+<script src="/js/app.js"></script>
+<script src="/js/layout.js"></script>
 <script>
-Auth.requireAdmin();
-let equipment = [];
-let currentEditId = null;
 
-async function loadDepartments() {
-  try {
-    const depts = await API.get('/resources/departments');
-    const select = document.getElementById('eq-dept');
-    select.innerHTML = '<option value="">None</option>' + depts.map(d => `<option value="${d.Department_ID}">${d.Name}</option>`).join('');
-  } catch (e) { Toast.error('Failed to load departments'); }
-}
+  const me = window.currentUser; const isAdmin = me && ['Super Admin', 'Admin'].includes(me.role);
+  let rows = [], editId = null;
+  if (me) init();
+  async function init() {
+    const depts = await API.get('/resources/departments').catch(() => []);
+    $('#e-dept').innerHTML += depts.map((d) => html`<option value="${d.Department_ID}">${d.Name}</option>`).join('');
+    load();
+  }
+  async function load() { try { rows = await API.get('/resources/equipment'); render(); } catch (e) { Toast.error(e.message); } }
+  function render() {
+    const n = (s) => rows.filter((r) => r.Status === s).length;
+    setHTML('#tiles', html`<div class="card stat"><span class="stat-label">Total</span><span class="stat-value">${rows.length}</span></div><div class="card stat"><span class="stat-label">Available</span><span class="stat-value">${n('Available')}</span></div><div class="card stat info"><span class="stat-label">In use</span><span class="stat-value">${n('In-Use')}</span></div><div class="card stat warn"><span class="stat-label">Maintenance</span><span class="stat-value">${n('Maintenance')}</span></div>`);
+    const q = $('#q').value.trim().toLowerCase(), st = $('#f-status').value;
+    const list = rows.filter((r) => (!st || r.Status === st) && (!q || `${r.Name} ${r.Equipment_Type} ${r.Serial_Number}`.toLowerCase().includes(q)));
+    setHTML('#body', list.length ? list.map((r) => html`<tr><td class="cell-main">${r.Name}</td><td>${r.Equipment_Type}</td><td class="num">${r.Serial_Number || '—'}</td><td>${r.Department || '—'}</td><td>${Fmt.badge(r.Status)}</td>
+      <td><div class="actions"><button class="btn btn-sm btn-secondary" data-act="edit" data-id="${r.Equipment_ID}">Edit</button>${isAdmin ? html`<button class="btn btn-sm btn-danger" data-act="del" data-id="${r.Equipment_ID}">Delete</button>` : ''}</div></td></tr>`) : html`<tr><td colspan="6">${emptyState('No equipment found')}</td></tr>`);
+  }
+  $('#q').addEventListener('input', render); $('#f-status').addEventListener('change', render);
+  function openForm(r) {
+    editId = r ? r.Equipment_ID : null; $('#m-eq-title').textContent = r ? 'Edit equipment' : 'Add equipment';
+    const f = $('#f-m-eq'); f.reset(); $('#m-eq-error').classList.add('hidden');
+    if (r) { f.elements.name.value = r.Name; f.elements.equipment_type.value = r.Equipment_Type; f.elements.serial_number.value = r.Serial_Number || ''; f.elements.department_id.value = r.Department_ID || ''; f.elements.status.value = r.Status; f.elements.purchase_date.value = r.Purchase_Date ? String(r.Purchase_Date).slice(0, 10) : ''; f.elements.notes.value = r.Notes || ''; }
+    Modal.open('m-eq');
+  }
+  $('#new-btn').onclick = () => openForm(null);
+  $('#body').addEventListener('click', async (e) => {
+    const b = e.target.closest('button[data-act]'); if (!b) return; const id = Number(b.dataset.id);
+    if (b.dataset.act === 'edit') openForm(rows.find((r) => r.Equipment_ID === id));
+    if (b.dataset.act === 'del' && await confirmDialog('Delete this equipment?', { confirmLabel: 'Delete', danger: true })) { try { await API.delete('/resources/equipment/' + id); Toast.success('Deleted'); load(); } catch (ex) { Toast.error(ex.message); } }
+  });
+  $('#f-m-eq').addEventListener('submit', async (e) => {
+    e.preventDefault(); const err = $('#m-eq-error'); err.classList.add('hidden');
+    const v = formValues(e.target); v.department_id = v.department_id ? Number(v.department_id) : null; if (!editId) delete v.status;
+    try { await withBusy($('#save-eq'), async () => { if (editId) await API.put('/resources/equipment/' + editId, v); else await API.post('/resources/equipment', v); Toast.success('Equipment saved'); Modal.close('m-eq'); load(); }); }
+    catch (ex) { err.textContent = ex.message; err.classList.remove('hidden'); }
+  });
 
-async function loadEquipment() {
-  try {
-    const status = document.getElementById('filter-status').value;
-    const query = status ? `/resources/equipment?status=${status}` : '/resources/equipment';
-    equipment = await API.get(query);
-    renderEquipment(equipment);
-  } catch (e) { Toast.error('Failed to load equipment'); }
-}
-
-function renderEquipment(list) {
-  const container = document.getElementById('equip-list');
-  if (!list.length) { container.innerHTML = '<div style="padding:40px;text-align:center;color:var(--slate)">No equipment found</div>'; return; }
-  const statusColors = { 'Available': 'badge-emerald', 'In Use': 'badge-amber', 'Maintenance': 'badge-red' };
-  container.innerHTML = list.map(e => `
-    <div class="equip-card">
-      <div class="equip-info">
-        <h4>${e.Name}</h4>
-        <div class="equip-meta">${e.Equipment_Type} • ${e.Department || 'No Department'}</div>
-        <div class="equip-meta">${e.Serial_Number || 'No Serial'}</div>
-      </div>
-      <div style="display:flex;gap:8px;align-items:center">
-        <span class="status-badge ${statusColors[e.Status] || 'badge-slate'}">${e.Status}</span>
-        <button class="btn btn-sm btn-ghost" onclick="editEquip(${e.Equipment_ID})">✎ Edit</button>
-        <button class="btn btn-sm btn-ghost" onclick="deleteEquip(${e.Equipment_ID})" style="color:var(--red)">🗑 Delete</button>
-      </div>
-    </div>
-  `).join('');
-}
-
-function openEquipModal() {
-  currentEditId = null;
-  document.getElementById('modal-title').textContent = 'Add Equipment';
-  document.getElementById('eq-name').value = '';
-  document.getElementById('eq-type').value = '';
-  document.getElementById('eq-serial').value = '';
-  document.getElementById('eq-dept').value = '';
-  document.getElementById('eq-status').value = 'Available';
-  document.getElementById('eq-purchase').value = '';
-  document.getElementById('eq-notes').value = '';
-  Modal.open('equipModal');
-}
-
-function closeEquipModal() { Modal.close('equipModal'); }
-
-async function editEquip(id) {
-  const eq = equipment.find(e => e.Equipment_ID === id);
-  if (!eq) return;
-  currentEditId = id;
-  document.getElementById('modal-title').textContent = 'Edit Equipment';
-  document.getElementById('eq-name').value = eq.Name;
-  document.getElementById('eq-type').value = eq.Equipment_Type || '';
-  document.getElementById('eq-serial').value = eq.Serial_Number || '';
-  document.getElementById('eq-dept').value = eq.Department_ID || '';
-  document.getElementById('eq-status').value = eq.Status || 'Available';
-  document.getElementById('eq-purchase').value = eq.Purchase_Date ? eq.Purchase_Date.split('T')[0] : '';
-  document.getElementById('eq-notes').value = eq.Notes || '';
-  Modal.open('equipModal');
-}
-
-async function saveEquipModal() {
-  const data = {
-    name: document.getElementById('eq-name').value,
-    equipment_type: document.getElementById('eq-type').value,
-    serial_number: document.getElementById('eq-serial').value || null,
-    department_id: parseInt(document.getElementById('eq-dept').value) || null,
-    status: document.getElementById('eq-status').value,
-    purchase_date: document.getElementById('eq-purchase').value || null,
-    notes: document.getElementById('eq-notes').value || null
-  };
-  
-  if (!data.name || !data.equipment_type) return Toast.error('Please fill required fields');
-  
-  try {
-    if (currentEditId) {
-      await API.put(`/resources/equipment/${currentEditId}`, data);
-      Toast.success('Equipment updated');
-    } else {
-      await API.post('/resources/equipment', data);
-      Toast.success('Equipment added');
-    }
-    closeEquipModal();
-    loadEquipment();
-  } catch (e) { Toast.error(e.message); }
-}
-
-async function deleteEquip(id) {
-  if (!confirm('Delete this equipment?')) return;
-  try {
-    await API.delete(`/resources/equipment/${id}`);
-    Toast.success('Equipment deleted');
-    loadEquipment();
-  } catch (e) { Toast.error(e.message); }
-}
-
-loadDepartments();
-loadEquipment();
 </script>
 </body>
 </html>

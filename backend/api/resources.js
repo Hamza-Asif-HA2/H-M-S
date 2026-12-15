@@ -68,7 +68,7 @@ router.get('/beds/available', authMiddleware, staffOrDoctor, async (req, res) =>
 router.get('/rooms', authMiddleware, staffOrDoctor, async (req, res) => {
   try {
     const result = await query(`
-      SELECT r.Room_ID, r.Room_Number, r.Room_Type, r.Total_Beds, r.Occupied_Beds,
+      SELECT r.Room_ID, r.Room_Number, r.Room_Type, r.Floor, r.Department_ID, r.Total_Beds, r.Occupied_Beds,
              r.Daily_Rate, r.Is_Operational, d.Name AS Department,
              (r.Total_Beds - r.Occupied_Beds) AS Available_Beds
       FROM Rooms r JOIN Departments d ON r.Department_ID = d.Department_ID

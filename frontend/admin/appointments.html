@@ -3,268 +3,74 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Appointments — MediCore Admin</title>
-  <link rel="stylesheet" href="../main.css">
-  <style>
-    .appt-row { display:grid; grid-template-columns:150px 1fr 1fr 120px 100px 80px; gap:12px; align-items:center; padding:12px; border-bottom:1px solid var(--border); }
-    .appt-row:hover { background:rgba(255,255,255,.02); }
-    .appt-row header { font-weight:600; background:rgba(255,255,255,.04); }
-    .appt-badge { padding:4px 8px; border-radius:4px; font-size:.75rem; font-weight:600; }
-    .form-modal { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.9); z-index:100; align-items:center; justify-content:center; }
-    .form-modal.open { display:flex; }
-    .form-modal-content { background:var(--bg); border:1px solid var(--border); border-radius:var(--radius); padding:24px; max-width:600px; width:90%; max-height:90vh; overflow-y:auto; }
-    .form-row { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:16px; }
-    .form-row.full { grid-template-columns:1fr; }
-    .form-group { display:flex; flex-direction:column; }
-    .form-group label { font-size:.85rem; color:var(--slate); margin-bottom:6px; font-weight:500; }
-    .form-control { padding:8px 12px; background:rgba(255,255,255,.04); border:1px solid var(--border); border-radius:6px; color:var(--white); font-size:.9rem; }
-    .form-control:focus { outline:none; border-color:var(--emerald); }
-    .btn-group { display:flex; gap:8px; margin-top:20px; justify-content:flex-end; }
-  </style>
+  <title>Appointments</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap">
+  <link rel="stylesheet" href="/main.css">
 </head>
-<body>
-<div class="admin-layout">
-  <aside class="sidebar" id="sidebar">
-    <div class="sidebar-header"><a href="../index.html" class="nav-logo"><div class="nav-logo-icon">🏥</div><span class="nav-logo-text">Medi<span>Core</span></span></a></div>
-    <nav class="sidebar-nav">
-      <div class="sidebar-section"><div class="sidebar-section-label">Main</div>
-        <a href="dashboard.html" class="sidebar-link"><span class="icon">📊</span> Dashboard</a>
-        <a href="patients.html"  class="sidebar-link"><span class="icon">🧑‍⚕️</span> Patients</a>
-        <a href="doctors.html"   class="sidebar-link"><span class="icon">👨‍⚕️</span> Doctors</a>
-        <a href="appointments.html" class="sidebar-link active"><span class="icon">📅</span> Appointments</a>
-      </div>
-      <div class="sidebar-section"><div class="sidebar-section-label">Resources</div>
-        <a href="resources.html" class="sidebar-link"><span class="icon">🛏️</span> Beds & Rooms</a>
-        <a href="equipment.html" class="sidebar-link"><span class="icon">🔧</span> Equipment</a>
-        <a href="admissions.html" class="sidebar-link"><span class="icon">🏥</span> Admissions</a>
-      </div>
-      <div class="sidebar-section"><div class="sidebar-section-label">Finance</div>
-        <a href="billing.html" class="sidebar-link"><span class="icon">💳</span> Billing</a>
-      </div>
-    </nav>
-    <div class="sidebar-footer">
-      <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;background:rgba(255,255,255,.04)">
-        <div style="width:34px;height:34px;border-radius:8px;background:var(--navy-light);display:flex;align-items:center;justify-content:center;font-size:14px">👤</div>
-        <div style="flex:1;overflow:hidden"><div style="font-size:.82rem;color:var(--white);font-weight:500" id="sb-user">Admin</div>
-        <div style="font-size:.72rem;color:var(--slate)">Super Admin</div></div>
-        <button onclick="Auth.clear(); window.location.href='login.html';" style="background:none;border:none;color:var(--slate);font-size:16px;cursor:pointer">⏻</button>
-      </div>
-    </div>
-  </aside>
+<body data-shell="staff" data-active="appointments">
+<main class="main" id="main">
+<div class="page-head"><div><h1>Appointments</h1><p>Every booking across all doctors.</p></div>
+  <a class="btn" href="/appointment-booking.html">Book for a patient</a></div>
 
-  <main class="admin-main">
-    <div class="admin-topbar">
-      <div>
-        <div class="admin-page-title">Appointments</div>
-        <div class="admin-page-subtitle">View and manage patient appointments</div>
-      </div>
-      <div style="display:flex;gap:8px"><input id="filter-date" type="date" class="form-control" onchange="loadAppointments()" style="width:150px"><button class="btn btn-primary btn-sm" onclick="openApptModal()">+ New Appointment</button></div>
-    </div>
-
-    <div class="admin-content">
-      <div class="card">
-        <div class="table-container">
-          <div class="appt-row header">
-            <div>Date</div><div>Patient</div><div>Doctor</div><div>Time</div><div>Type</div><div>Status</div>
-          </div>
-          <div id="appts-list"></div>
-        </div>
-      </div>
-    </div>
-  </main>
-</div>
-
-<div id="apptModal" class="form-modal" onclick="if(event.target===this) closeApptModal()">
-  <div class="form-modal-content">
-    <h3 style="margin-top:0">New Appointment</h3>
-    <div class="form-row"><div class="form-group"><label>Patient *</label><select id="appt-patient" class="form-control"></select></div><div class="form-group"><label>Doctor *</label><select id="appt-doctor" class="form-control" onchange="loadDoctorSlots()"></select></div></div>
-    <div class="form-row"><div class="form-group"><label>Date *</label><input id="appt-date" class="form-control" type="date" onchange="loadDoctorSlots()"></div><div class="form-group"><label>Start Time *</label><input id="appt-start" class="form-control" type="time" step="60"></div></div>
-    <div class="form-row full"><div class="form-group"><label>Available Slots</label><select id="appt-slot" class="form-control" onchange="applySelectedSlot()"><option value="">Select doctor and date first...</option></select><small id="appt-slot-help" style="margin-top:6px;color:var(--slate)">Select a doctor and date to load free slots.</small></div></div>
-    <div class="form-row"><div class="form-group"><label>End Time *</label><input id="appt-end" class="form-control" type="time" step="60"></div><div class="form-group"><label>Type</label><select id="appt-type" class="form-control"><option>Consultation</option><option>Follow-up</option><option>Procedure</option></select></div></div>
-    <div class="form-row full"><div class="form-group"><label>Reason/Notes</label><textarea id="appt-reason" class="form-control" rows="3"></textarea></div></div>
-    <div class="btn-group"><button class="btn btn-ghost" onclick="closeApptModal()">Cancel</button><button class="btn btn-primary" onclick="saveApptModal()">Create</button></div>
+<div class="card">
+  <div class="toolbar">
+    <input class="input" id="f-date" type="date" aria-label="Date">
+    <select class="select" id="f-doctor" aria-label="Doctor"><option value="">All doctors</option></select>
+    <select class="select" id="f-status" aria-label="Status"><option value="">All statuses</option><option>Scheduled</option><option>Confirmed</option><option>Completed</option><option>Cancelled</option><option>No-Show</option></select>
+    <button class="btn btn-ghost btn-sm" id="f-clear">Clear filters</button><span class="muted small" id="count"></span>
   </div>
+  <div class="table-wrap"><table class="data"><thead><tr><th>Date</th><th>Time</th><th>Patient</th><th>Doctor</th><th>Type</th><th>Status</th><th></th></tr></thead><tbody id="body"></tbody></table></div>
 </div>
-
-<script src="../js/app.js"></script>
+</main>
+<script src="/js/app.js"></script>
+<script src="/js/layout.js"></script>
 <script>
-Auth.requireAdmin();
-let appointments = [];
-let patients = [];
-let doctors = [];
 
-async function loadData() {
-  try {
-    [patients, doctors, appointments] = await Promise.all([
-      API.get('/patients'),
-      API.get('/doctors'),
-      API.get('/appointments')
-    ]);
-    populateSelects();
-    renderAppointments(appointments);
-  } catch (e) {
-    const msg = e.message || 'Failed to load data';
-    Toast.error(msg);
-    if (/token|No token|Invalid token/i.test(msg)) { Auth.clear(); window.location.href = 'login.html'; }
+  const me = window.currentUser; const canDelete = me && ['Super Admin', 'Admin'].includes(me.role);
+  let rows = [];
+  if (me) { init(); }
+  async function init() {
+    const docs = await API.get('/doctors').catch(() => []);
+    $('#f-doctor').innerHTML += docs.map((d) => html`<option value="${d.Doctor_ID}">${d.Full_Name}</option>`).join('');
+    load();
   }
-}
-
-
-function populateSelects() {
-  const patSelect = document.getElementById('appt-patient');
-  const docSelect = document.getElementById('appt-doctor');
-  patSelect.innerHTML = '<option value="">Select patient...</option>' + patients.map(p => `<option value="${p.Patient_ID}">${p.Full_Name}</option>`).join('');
-  docSelect.innerHTML = '<option value="">Select doctor...</option>' + doctors
-    .filter(d => d && d.Doctor_ID)
-    .map(d => {
-      const name = d.Full_Name || d.Name || 'Unnamed Doctor';
-      const spec = d.Specialization ? ` (${d.Specialization})` : '';
-      return `<option value="${d.Doctor_ID}">${name}${spec}</option>`;
-    }).join('');
-}
-
-function toSqlTime(value) {
-  if (!value) return '';
-  const v = String(value).trim();
-  if (/^\d{2}:\d{2}:\d{2}$/.test(v)) return v;
-  if (/^\d{2}:\d{2}$/.test(v)) return `${v}:00`;
-  return '';
-}
-
-function addMinutesToHHMM(hhmm, minutesToAdd) {
-  if (!/^\d{2}:\d{2}$/.test(hhmm)) return '';
-  const [h, m] = hhmm.split(':').map(Number);
-  const total = (h * 60) + m + minutesToAdd;
-  if (total < 0 || total > (24 * 60)) return '';
-  const nh = Math.floor(total / 60) % 24;
-  const nm = total % 60;
-  return `${String(nh).padStart(2, '0')}:${String(nm).padStart(2, '0')}`;
-}
-
-async function loadDoctorSlots() {
-  const doctorId = document.getElementById('appt-doctor').value;
-  const date = document.getElementById('appt-date').value;
-  const slotSelect = document.getElementById('appt-slot');
-  const slotHelp = document.getElementById('appt-slot-help');
-
-  if (!doctorId || !date) {
-    slotSelect.innerHTML = '<option value="">Select doctor and date first...</option>';
-    slotHelp.textContent = 'Select a doctor and date to load free slots.';
-    return;
+  async function load() {
+    const q = new URLSearchParams();
+    if ($('#f-date').value) q.set('date', $('#f-date').value);
+    if ($('#f-doctor').value) q.set('doctor_id', $('#f-doctor').value);
+    if ($('#f-status').value) q.set('status', $('#f-status').value);
+    try { rows = await API.get('/appointments' + (q.toString() ? '?' + q : '')); render(); } catch (e) { Toast.error(e.message); }
   }
-
-  try {
-    slotSelect.innerHTML = '<option value="">Loading available slots...</option>';
-    const data = await API.get(`/appointments/availability/${doctorId}?date=${date}`);
-    const availableSlots = (data.slots || []).filter(s => s.available);
-
-    if (!availableSlots.length) {
-      slotSelect.innerHTML = '<option value="">No available slots</option>';
-      slotHelp.textContent = 'No free slots found for this doctor on selected date.';
-      return;
-    }
-
-    slotSelect.innerHTML = '<option value="">Select available slot...</option>' +
-      availableSlots.map(s => `<option value="${s.time}">${s.time}</option>`).join('');
-    slotHelp.textContent = `${availableSlots.length} slot(s) available.`;
-  } catch (e) {
-    slotSelect.innerHTML = '<option value="">Unable to load slots</option>';
-    slotHelp.textContent = 'Could not fetch slots. You can still enter time manually.';
+  ['f-date', 'f-doctor', 'f-status'].forEach((id) => $('#' + id).addEventListener('change', load));
+  $('#f-clear').onclick = () => { $('#f-date').value = ''; $('#f-doctor').value = ''; $('#f-status').value = ''; load(); };
+  function render() {
+    $('#count').textContent = `${rows.length} appointments`;
+    setHTML('#body', rows.length ? rows.map((a) => html`<tr>
+      <td>${Fmt.date(a.Appointment_Date)}</td><td class="num">${Fmt.time(a.Start_Time)}–${Fmt.time(a.End_Time)}</td>
+      <td><div class="cell-main">${a.Patient_Name}</div><div class="cell-sub">ID ${a.Patient_ID}</div></td>
+      <td><div class="cell-main">${a.Doctor_Name}</div><div class="cell-sub">${a.Specialization}</div></td>
+      <td>${a.Type}</td><td>${Fmt.badge(a.Status)}</td>
+      <td><div class="actions">
+        ${['Scheduled', 'Confirmed'].includes(a.Status) ? html`<button class="btn btn-sm btn-secondary" data-id="${a.Appointment_ID}" data-st="Completed">Complete</button><button class="btn btn-sm btn-ghost" data-id="${a.Appointment_ID}" data-st="No-Show">No-show</button><button class="btn btn-sm btn-danger" data-id="${a.Appointment_ID}" data-st="Cancelled">Cancel</button>` : ''}
+        ${canDelete ? html`<button class="btn btn-sm btn-ghost" data-id="${a.Appointment_ID}" data-del="1" aria-label="Delete">Delete</button>` : ''}
+      </div></td></tr>`) : html`<tr><td colspan="7">${emptyState('No appointments match', 'Change the filters or book one.')}</td></tr>`);
   }
-}
+  $('#body').addEventListener('click', async (e) => {
+    const b = e.target.closest('button[data-id]'); if (!b) return;
+    try {
+      if (b.dataset.del) {
+        if (!await confirmDialog('Delete this appointment and its unpaid bill?', { confirmLabel: 'Delete', danger: true })) return;
+        await API.delete('/appointments/' + b.dataset.id);
+      } else {
+        if (b.dataset.st === 'Cancelled' && !await confirmDialog('Cancel this appointment?', { confirmLabel: 'Cancel appointment', danger: true })) return;
+        await API.patch(`/appointments/${b.dataset.id}/status`, { status: b.dataset.st });
+      }
+      Toast.success('Updated'); load();
+    } catch (ex) { Toast.error(ex.message); }
+  });
 
-function applySelectedSlot() {
-  const selected = document.getElementById('appt-slot').value;
-  if (!selected) return;
-  document.getElementById('appt-start').value = selected;
-  const end = addMinutesToHHMM(selected, 30);
-  if (end) document.getElementById('appt-end').value = end;
-}
-
-function renderAppointments(list) {
-  const container = document.getElementById('appts-list');
-  if (!list.length) { container.innerHTML = '<div style="padding:40px;text-align:center;color:var(--slate)">No appointments found</div>'; return; }
-  container.innerHTML = list.map(a => {
-    const statusColor = a.Status === 'Scheduled' ? 'badge-amber' : a.Status === 'Completed' ? 'badge-emerald' : 'badge-slate';
-    return `
-      <div class="appt-row">
-        <div>${Fmt.date(a.Appointment_Date)}</div>
-        <div><strong>${a.Patient_Name}</strong></div>
-        <div>${a.Doctor_Name}</div>
-        <div>${Fmt.time(a.Start_Time)}</div>
-        <div><span class="appt-badge badge-blue">${a.Type}</span></div>
-        <div style="display:flex;gap:6px;align-items:center">
-          <span class="appt-badge ${statusColor}">${a.Status}</span>
-          <button class="btn btn-sm btn-ghost" onclick="deleteAppt(${a.Appointment_ID})" style="color:var(--red);padding:4px">🗑</button>
-        </div>
-      </div>`;
-  }).join('');
-}
-
-async function loadAppointments() {
-  const date = document.getElementById('filter-date').value;
-  try {
-    const query = date ? `/appointments?date=${date}` : '/appointments';
-    appointments = await API.get(query);
-    renderAppointments(appointments);
-  } catch (e) {
-    const msg = e.message || 'Failed to load';
-    Toast.error(msg);
-    if (/token|No token|Invalid token/i.test(msg)) { Auth.clear(); window.location.href = 'login.html'; }
-  }
-}
-
-function openApptModal() {
-  document.getElementById('appt-patient').value = '';
-  document.getElementById('appt-doctor').value = '';
-  document.getElementById('appt-date').value = '';
-  document.getElementById('appt-start').value = '';
-  document.getElementById('appt-end').value = '';
-  document.getElementById('appt-slot').innerHTML = '<option value="">Select doctor and date first...</option>';
-  document.getElementById('appt-slot-help').textContent = 'Select a doctor and date to load free slots.';
-  document.getElementById('appt-type').value = 'Consultation';
-  document.getElementById('appt-reason').value = '';
-  Modal.open('apptModal');
-}
-
-function closeApptModal() { Modal.close('apptModal'); }
-
-async function saveApptModal() {
-  const startSql = toSqlTime(document.getElementById('appt-start').value);
-  const endSql = toSqlTime(document.getElementById('appt-end').value);
-  const data = {
-    patient_id: parseInt(document.getElementById('appt-patient').value),
-    doctor_id: parseInt(document.getElementById('appt-doctor').value),
-    appointment_date: document.getElementById('appt-date').value,
-    start_time: startSql,
-    end_time: endSql,
-    type: document.getElementById('appt-type').value,
-    reason: document.getElementById('appt-reason').value || null
-  };
-  
-  if (!data.patient_id || !data.doctor_id || !data.appointment_date || !data.start_time || !data.end_time) {
-    return Toast.error('Please fill required fields (including start and end time)');
-  }
-  if (data.end_time <= data.start_time) return Toast.error('End time must be after start time');
-  
-  try {
-    await API.post('/appointments', data);
-    Toast.success('Appointment created');
-    closeApptModal();
-    loadAppointments();
-  } catch (e) { Toast.error(e.message); }
-}
-
-async function deleteAppt(id) {
-  if (!confirm('Delete this appointment?')) return;
-  try {
-    await API.delete(`/appointments/${id}`);
-    Toast.success('Appointment deleted');
-    loadAppointments();
-  } catch (e) { Toast.error(e.message); }
-}
-
-loadData();
 </script>
 </body>
 </html>

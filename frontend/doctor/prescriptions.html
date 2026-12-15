@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Prescriptions</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap">
+  <link rel="stylesheet" href="/main.css">
+</head>
+<body data-shell="doctor" data-active="rx">
+<main class="main" id="main">
+<div class="page-head"><div><h1>Prescriptions</h1><p>Medicines you have prescribed, newest first.</p></div><button class="btn" id="new-btn">New prescription</button></div>
+
+<div class="card"><div class="toolbar"><input class="input search" id="q" type="search" placeholder="Search by patient or medicine" aria-label="Search prescriptions"><select class="select" id="f-status" aria-label="Status"><option value="">All statuses</option><option>Active</option><option>Completed</option><option>Cancelled</option></select></div>
+<div id="list"></div></div>
+</main>
+<script src="/js/app.js"></script>
+<script src="/js/layout.js"></script>
+<script src="/js/rx.js"></script>
+<script>
+
+  const me = window.currentUser;
+  let rows = [];
+  if (me) load();
+  async function load() {
+    try {
+      // The server requires a patient filter for doctors, so gather prescriptions per patient the doctor sees
+      const [appts, inpatients] = await Promise.all([API.get('/doctors/my-appointments'), API.get('/doctors/my-patients')]);
+      const ids = [...new Set([...appts, ...inpatients].map((x) => x.Patient_ID))];
+      const lists = await Promise.all(ids.map((id) => API.get('/prescriptions?mine=1&patient_id=' + id).catch(() => [])));
+      rows = lists.flat().sort((a, b) => new Date(b.Issue_Date) - new Date(a.Issue_Date));
+      render();
+    } catch (e) { Toast.error(e.message); }
+  }
+  function render() {
+    const q = $('#q').value.trim().toLowerCase(), st = $('#f-status').value;
+    const list = rows.filter((r) => (!st || r.Status === st) && (!q || (r.Patient_Name + ' ' + r.items.map((i) => i.Medicine_Name).join(' ')).toLowerCase().includes(q)));
+    setHTML('#list', list.length ? list.map((r) => html`<div class="card-pad" style="border-top:1px solid var(--line)">
+      <div class="row-between"><div><strong>#${r.Prescription_ID} · ${r.Patient_Name}</strong> <span class="muted small">${Fmt.date(r.Issue_Date)}, valid to ${Fmt.date(r.Expiry_Date)}</span></div>
+        <div class="row">${Fmt.badge(r.Status)}<button class="btn btn-sm btn-secondary" data-pdf="${r.Prescription_ID}">${icon('download')} PDF</button>${r.Status === 'Active' ? html`<button class="btn btn-sm btn-ghost" data-done="${r.Prescription_ID}">Mark completed</button>` : ''}</div></div>
+      <ul style="margin:10px 0 0;padding-left:18px">${r.items.map((i) => html`<li><strong>${i.Medicine_Name}</strong> <span class="muted">${[i.Dosage, i.Frequency, i.Duration].filter(Boolean).join(', ')}, qty ${i.Quantity}</span></li>`)}</ul></div>`) : emptyState('No prescriptions yet', 'Use New prescription to write one.'));
+  }
+  $('#q').addEventListener('input', render); $('#f-status').addEventListener('change', render);
+  $('#new-btn').onclick = () => Rx.open({ onSaved: load });
+  $('#list').addEventListener('click', async (e) => {
+    const pdf = e.target.closest('[data-pdf]'); if (pdf) API.openPdf(`/prescriptions/${pdf.dataset.pdf}/pdf`);
+    const done = e.target.closest('[data-done]');
+    if (done) { try { await API.patch(`/prescriptions/${done.dataset.done}/status`, { status: 'Completed' }); load(); } catch (ex) { Toast.error(ex.message); } }
+  });
+
+</script>
+</body>
+</html>

@@ -1,160 +1,65 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Patient Record — MediCore</title>
-  <link rel="stylesheet" href="../main.css">
-  <style>
-    .record-shell { max-width: 1100px; margin: 36px auto; padding: 0 20px 40px; }
-    .record-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-    .record-card { background: var(--card-bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; }
-    .record-card h3 { margin-bottom: 12px; }
-    .meta-list { display: grid; gap: 8px; font-size: .9rem; color: var(--white-dim); }
-    .section-title { margin: 28px 0 14px; }
-    .list-stack { display: grid; gap: 12px; }
-    .item-card { background: rgba(255,255,255,.03); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
-    @media (max-width: 900px) { .record-grid { grid-template-columns: 1fr; } }
-  </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Medical record</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap">
+  <link rel="stylesheet" href="/main.css">
 </head>
-<body>
-  <nav class="navbar">
-    <div class="container nav-inner">
-      <a href="../index.html" class="nav-logo">🏥 MediCore</a>
-      <div class="nav-cta">
-        <a href="../appointment-booking.html" class="btn btn-primary btn-sm">Book Appointment</a>
-        <a href="patient-portal.html" class="btn btn-ghost btn-sm">Patient Portal</a>
-      </div>
-    </div>
-  </nav>
+<body data-shell="auto">
+<main class="main" id="main">
+<div class="page-head"><div class="row" style="gap:16px"><span class="avatar lg" id="r-avatar"></span><div><h1 id="r-name">Medical record</h1><p id="r-sub"></p></div></div>
+  <div class="row"><button class="btn btn-secondary" id="r-pdf">Download report</button><button class="btn hidden" id="r-rx">Write prescription</button></div></div>
 
-  <main class="record-shell">
-    <div class="card" style="padding:20px;margin-bottom:20px">
-      <div style="display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap">
-        <div>
-          <span class="section-label">Patient Record</span>
-          <h1 id="record-name" style="margin-top:8px">Loading...</h1>
-          <p id="record-meta" style="color:var(--slate);margin-top:8px">Fetching profile data from the database.</p>
-        </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="btn btn-ghost btn-sm" onclick="window.print()">Print</button>
-          <a href="patient-dashboard.html" class="btn btn-primary btn-sm">Patient Dashboard</a>
-        </div>
-      </div>
-    </div>
+<div id="r-body"><div class="card card-pad"><div class="skeleton" style="height:18px;margin:10px 0"></div><div class="skeleton" style="height:18px;margin:10px 0;width:60%"></div></div></div>
+</main>
+<script src="/js/app.js"></script>
+<script src="/js/layout.js"></script>
+<script src="/js/rx.js"></script>
+<script>
 
-    <div class="record-grid">
-      <div class="record-card">
-        <h3>Demographics</h3>
-        <div id="record-demo" class="meta-list">Loading...</div>
-      </div>
-      <div class="record-card">
-        <h3>Current Admission</h3>
-        <div id="record-admission" class="meta-list">Loading...</div>
-      </div>
-    </div>
+  const me = window.currentUser; const isPatient = me && me.role === 'Patient'; const isDoctor = me && me.role === 'Doctor';
+  const pid = me ? (isPatient ? me.id : Number(new URLSearchParams(location.search).get('id'))) : 0;
+  let data = {};
+  if (me) { if (!pid) { setHTML('#r-body', html`<div class="card">${emptyState('No patient selected', 'Open a patient from the Patients list.')}</div>`); } else load(); }
+  async function load() {
+    try {
+      const calls = [API.get(`/patients/${pid}/profile`), API.get(`/prescriptions?patient_id=${pid}`), API.get(`/patients/${pid}/appointments`)];
+      if (!isDoctor) calls.push(API.get(`/billing?patient_id=${pid}`));
+      const [profile, rx, appts, bills] = await Promise.all(calls);
+      data = { profile, rx, appts, bills: bills || null };
+      render();
+    } catch (e) { setHTML('#r-body', html`<div class="card">${emptyState('Could not load this record', e.message)}</div>`); }
+  }
+  function render() {
+    const p = data.profile.patient; if (!p) { setHTML('#r-body', html`<div class="card">${emptyState('Patient not found')}</div>`); return; }
+    $('#r-avatar').textContent = Fmt.initials(p.Full_Name); $('#r-name').textContent = p.Full_Name;
+    $('#r-sub').textContent = `ID ${p.Patient_ID} · ${p.Age ?? '—'} years · ${p.Gender || '—'}${p.Blood_Group ? ' · ' + p.Blood_Group : ''}`;
+    if (isDoctor) $('#r-rx').classList.remove('hidden');
+    const adm = data.profile.current_admission, hist = data.profile.recent_medical_history || [];
+    const tabs = ['Overview', 'Prescriptions', 'History', 'Appointments']; if (data.bills) tabs.push('Bills');
+    setHTML('#r-body', html`<div class="card" id="r-tabs"><div class="tabs" role="tablist">${tabs.map((t) => html`<button class="tab" role="tab">${t}</button>`)}</div>
+      <div class="tab-panel card-pad"><div class="grid grid-2">
+        <div><h3 style="margin-bottom:12px">Details</h3><dl class="kv"><dt>Date of birth</dt><dd>${Fmt.date(p.Date_Of_Birth)}</dd><dt>Phone</dt><dd>${p.Phone || '—'}</dd><dt>Email</dt><dd>${p.Email || '—'}</dd><dt>Address</dt><dd>${p.Address || '—'}</dd><dt>Registered</dt><dd>${Fmt.date(p.Registration_Date)}</dd></dl></div>
+        <div><h3 style="margin-bottom:12px">Current admission</h3>${adm ? html`<dl class="kv"><dt>Status</dt><dd>${Fmt.badge('Admitted')}</dd><dt>Department</dt><dd>${adm.Department}</dd><dt>Room and bed</dt><dd>${adm.Room_Number} · ${adm.Bed_Number}</dd><dt>Doctor</dt><dd>${adm.Doctor_Name}</dd><dt>Diagnosis</dt><dd>${adm.Diagnosis || '—'}</dd><dt>Since</dt><dd>${Fmt.date(adm.Admission_Date)}</dd></dl>` : html`<p class="muted">Not admitted.</p>`}</div></div></div>
+      <div class="tab-panel">${data.rx.length ? data.rx.map((r) => html`<div class="card-pad" style="border-top:1px solid var(--line)"><div class="row-between"><div><strong>Prescription #${r.Prescription_ID}</strong> <span class="muted small">${Fmt.date(r.Issue_Date)} · ${r.Doctor_Name}</span></div><div class="row">${Fmt.badge(r.Status)}<button class="btn btn-sm btn-secondary" data-rxpdf="${r.Prescription_ID}">${icon('download')} PDF</button></div></div>
+        <div class="table-wrap"><table class="data" style="margin-top:8px"><thead><tr><th>Medicine</th><th>Dose</th><th>How often</th><th>Duration</th><th class="num">Qty</th></tr></thead><tbody>${r.items.map((i) => html`<tr><td><div class="cell-main">${i.Medicine_Name}</div>${i.Instructions ? html`<div class="cell-sub">${i.Instructions}</div>` : ''}</td><td>${i.Dosage || '—'}</td><td>${i.Frequency || '—'}</td><td>${i.Duration || '—'}</td><td class="num">${i.Quantity}</td></tr>`)}</tbody></table></div>${r.Notes ? html`<p class="small muted" style="margin-top:8px">Doctor's note: ${r.Notes}</p>` : ''}</div>`) : emptyState('No prescriptions yet')}</div>
+      <div class="tab-panel">${hist.length ? hist.map((h) => html`<div class="card-pad" style="border-top:1px solid var(--line)"><div class="row-between"><strong>${h.Diagnosis || 'Visit'}</strong><span class="muted small">${Fmt.date(h.Visit_Date)} · ${h.Doctor_Name}</span></div><p class="muted" style="margin-top:4px">${h.Treatment || ''}</p>${h.Allergies ? html`<p class="small">Allergies: ${h.Allergies}</p>` : ''}${h.Chronic_Conditions ? html`<p class="small">Chronic conditions: ${h.Chronic_Conditions}</p>` : ''}</div>`) : emptyState('No medical history recorded')}</div>
+      <div class="tab-panel"><div class="table-wrap"><table class="data"><thead><tr><th>Date</th><th>Time</th><th>Doctor</th><th>Type</th><th>Status</th></tr></thead><tbody>${data.appts.length ? data.appts.map((a) => html`<tr><td>${Fmt.date(a.Appointment_Date)}</td><td class="num">${Fmt.time(a.Start_Time)}</td><td><div class="cell-main">${a.Doctor_Name}</div><div class="cell-sub">${a.Specialization}</div></td><td>${a.Type}</td><td>${Fmt.badge(a.Status)}</td></tr>`) : html`<tr><td colspan="5">${emptyState('No appointments')}</td></tr>`}</tbody></table></div></div>
+      ${data.bills ? html`<div class="tab-panel"><div class="table-wrap"><table class="data"><thead><tr><th>Bill</th><th>Type</th><th>Date</th><th class="num">Total</th><th class="num">Balance</th><th>Status</th><th></th></tr></thead><tbody>${data.bills.length ? data.bills.map((b) => html`<tr><td class="num">#${b.Bill_ID}</td><td>${Fmt.badge(b.Billing_Type)}</td><td>${Fmt.date(b.Bill_Date)}</td><td class="num">${Fmt.currency(b.Total_Amount)}</td><td class="num">${Fmt.currency(b.Balance)}</td><td>${Fmt.badge(b.Payment_Status)}</td><td><div class="actions"><button class="btn btn-sm btn-secondary" data-billpdf="${b.Bill_ID}">${icon('download')} PDF</button></div></td></tr>`) : html`<tr><td colspan="7">${emptyState('No bills')}</td></tr>`}</tbody></table></div></div>` : ''}
+    </div>`);
+    initTabs('r-tabs');
+  }
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('[data-rxpdf]'); if (a) API.openPdf(`/prescriptions/${a.dataset.rxpdf}/pdf`);
+    const b = e.target.closest('[data-billpdf]'); if (b) API.openPdf(`/billing/${b.dataset.billpdf}/pdf`);
+  });
+  $('#r-pdf').onclick = () => API.openPdf(`/patients/${pid}/report/pdf`);
+  $('#r-rx').onclick = () => Rx.open({ patientId: pid, patientName: data.profile.patient.Full_Name, onSaved: load });
 
-    <h3 class="section-title">Active Prescriptions</h3>
-    <div id="record-prescriptions" class="list-stack"><div class="item-card">Loading...</div></div>
-
-    <h3 class="section-title">Recent Medical History</h3>
-    <div id="record-history" class="list-stack"><div class="item-card">Loading...</div></div>
-
-    <h3 class="section-title">Reports</h3>
-    <div id="record-reports" class="list-stack"><div class="item-card">Loading...</div></div>
-  </main>
-
-  <script src="../js/app.js"></script>
-  <script>
-    const params = new URLSearchParams(window.location.search);
-    const patientId = params.get('id');
-    const isPrint = params.get('print') === '1';
-
-    if (!Auth.getToken()) {
-      window.location.href = 'patient-portal.html';
-    }
-
-    async function loadRecord() {
-      if (!patientId) {
-        Toast.error('Missing patient id');
-        return;
-      }
-
-      try {
-        const profile = await API.get(`/patients/${patientId}/profile`);
-        const patient = profile.patient || {};
-        document.getElementById('record-name').textContent = patient.Full_Name || 'Patient Record';
-        document.getElementById('record-meta').textContent = `Patient ID ${patient.Patient_ID || patientId} · ${patient.Phone || 'No phone on file'} · ${patient.Email || 'No email on file'}`;
-        document.getElementById('record-demo').innerHTML = `
-          <div><strong>ID:</strong> ${patient.Patient_ID || '—'}</div>
-          <div><strong>DOB:</strong> ${patient.Date_Of_Birth ? Fmt.date(patient.Date_Of_Birth) : '—'}</div>
-          <div><strong>Gender:</strong> ${patient.Gender || '—'}</div>
-          <div><strong>Blood Group:</strong> ${patient.Blood_Group || '—'}</div>
-          <div><strong>Phone:</strong> ${patient.Phone || '—'}</div>
-          <div><strong>Email:</strong> ${patient.Email || '—'}</div>
-        `;
-
-        if (profile.current_admission) {
-          const adm = profile.current_admission;
-          document.getElementById('record-admission').innerHTML = `
-            <div><strong>Status:</strong> ${adm.Status || '—'}</div>
-            <div><strong>Department:</strong> ${adm.Department || '—'}</div>
-            <div><strong>Doctor:</strong> ${adm.Doctor_Name || '—'}</div>
-            <div><strong>Room:</strong> ${adm.Room_Number || '—'}</div>
-            <div><strong>Bed:</strong> ${adm.Bed_Number || '—'}</div>
-            <div><strong>Diagnosis:</strong> ${adm.Diagnosis || '—'}</div>
-            <div><strong>Admitted:</strong> ${Fmt.date(adm.Admission_Date)}</div>
-          `;
-        } else {
-          document.getElementById('record-admission').innerHTML = '<div>No active admission</div>';
-        }
-
-        const prescriptions = profile.active_prescriptions || [];
-        document.getElementById('record-prescriptions').innerHTML = prescriptions.length
-          ? prescriptions.map(p => `
-              <div class="item-card">
-                <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap">
-                  <strong>#${p.Prescription_ID}</strong>
-                  <span style="color:var(--slate)">${p.Issue_Date ? Fmt.date(p.Issue_Date) : ''}</span>
-                </div>
-                <div style="margin-top:8px;color:var(--white-dim)">${p.Medicine_Name || 'Medicine'}${p.Dosage ? ' · ' + p.Dosage : ''}${p.Frequency ? ' · ' + p.Frequency : ''}</div>
-              </div>
-            `).join('')
-          : '<div class="item-card">No active prescriptions</div>';
-
-        const history = profile.recent_medical_history || [];
-        document.getElementById('record-history').innerHTML = history.length
-          ? history.map(h => `
-              <div class="item-card">
-                <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap">
-                  <strong>${h.Visit_Date ? Fmt.date(h.Visit_Date) : 'Visit'}</strong>
-                  <span style="color:var(--slate)">${h.Diagnosis || ''}</span>
-                </div>
-                <div style="margin-top:8px;color:var(--white-dim)">${h.Treatment || 'No treatment notes'}</div>
-              </div>
-            `).join('')
-          : '<div class="item-card">No medical history found</div>';
-
-        const reports = profile.lab_reports || [];
-        document.getElementById('record-reports').innerHTML = reports.length
-          ? reports.map(r => `
-              <div class="item-card">
-                <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap">
-                  <strong>${r.ReportName || 'Report'}</strong>
-                  <span style="color:var(--slate)">${r.ResultDate ? Fmt.date(r.ResultDate) : ''}</span>
-                </div>
-                <div style="margin-top:8px;color:var(--white-dim)">${r.FilePath || 'No file linked'}</div>
-              </div>
-            `).join('')
-          : '<div class="item-card">No reports available</div>';
-
-        if (isPrint) setTimeout(() => window.print(), 300);
-      } catch (error) {
-        Toast.error(error.message || 'Failed to load patient record');
-      }
-    }
-
-    loadRecord();
-  </script>
+</script>
 </body>
 </html>

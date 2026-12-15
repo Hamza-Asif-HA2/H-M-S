@@ -195,7 +195,11 @@ router.patch('/:id/status', authMiddleware, validate(statusSchema), async (req, 
     } else if (![...STAFF_ROLES, 'Doctor'].includes(req.user.role)) {
       return res.status(403).json({ error: 'Access denied' });
     }
-    await query(`UPDATE Appointments SET Status=@s WHERE Appointment_ID=@id`, { s: status, id: req.params.id });
+    // Doctors may only update their own appointments
+    const doctorClause = req.user.role === 'Doctor' ? ' AND Doctor_ID=@did' : '';
+    const result = await query(`UPDATE Appointments SET Status=@s WHERE Appointment_ID=@id${doctorClause}`,
+      { s: status, id: req.params.id, did: req.user.id });
+    if (!result.rowsAffected[0]) return res.status(404).json({ error: 'Appointment not found' });
     res.json({ success: true });
   } catch (err) { handleError(res, err); }
 });

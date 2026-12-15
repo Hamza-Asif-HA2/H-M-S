@@ -3,237 +3,109 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Admissions — MediCore Admin</title>
-  <link rel="stylesheet" href="../main.css">
-  <style>
-    .admission-card { display:grid; grid-template-columns:1fr auto; gap:16px; padding:16px; background:var(--card-bg); border:1px solid var(--border); border-radius:var(--radius); align-items:start; }
-    .admission-info h4 { margin:0; color:var(--white); }
-    .admission-meta { font-size:.85rem; color:var(--slate); margin-top:4px; }
-    .status-badge { display:inline-block; padding:4px 8px; border-radius:4px; font-size:.75rem; font-weight:600; }
-    .form-modal { display:none; position:fixed; inset:0; background:rgba(0,0,0,.5); z-index:100; align-items:center; justify-content:center; }
-    .form-modal.open { display:flex; }
-    .form-modal-content { background:var(--bg); border:1px solid var(--border); border-radius:var(--radius); padding:24px; max-width:600px; width:90%; max-height:90vh; overflow-y:auto; }
-    .form-row { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:16px; }
-    .form-row.full { grid-template-columns:1fr; }
-    .form-group { display:flex; flex-direction:column; }
-    .form-group label { font-size:.85rem; color:var(--slate); margin-bottom:6px; font-weight:500; }
-    .form-control { padding:8px 12px; background:rgba(255,255,255,.04); border:1px solid var(--border); border-radius:6px; color:var(--white); font-size:.9rem; }
-    .form-control:focus { outline:none; border-color:var(--emerald); }
-    .btn-group { display:flex; gap:8px; margin-top:20px; justify-content:flex-end; }
-  </style>
+  <title>Admissions</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap">
+  <link rel="stylesheet" href="/main.css">
 </head>
-<body>
-<div class="admin-layout">
-  <aside class="sidebar" id="sidebar">
-    <div class="sidebar-header"><a href="../index.html" class="nav-logo"><div class="nav-logo-icon">🏥</div><span class="nav-logo-text">Medi<span>Core</span></span></a></div>
-    <nav class="sidebar-nav">
-      <div class="sidebar-section"><div class="sidebar-section-label">Main</div>
-        <a href="dashboard.html" class="sidebar-link"><span class="icon">📊</span> Dashboard</a>
-        <a href="patients.html"  class="sidebar-link"><span class="icon">🧑‍⚕️</span> Patients</a>
-        <a href="doctors.html"   class="sidebar-link"><span class="icon">👨‍⚕️</span> Doctors</a>
-        <a href="appointments.html" class="sidebar-link"><span class="icon">📅</span> Appointments</a>
-      </div>
-      <div class="sidebar-section"><div class="sidebar-section-label">Resources</div>
-        <a href="resources.html" class="sidebar-link"><span class="icon">🛏️</span> Beds & Rooms</a>
-        <a href="equipment.html" class="sidebar-link"><span class="icon">🔧</span> Equipment</a>
-        <a href="admissions.html" class="sidebar-link active"><span class="icon">🏥</span> Admissions</a>
-      </div>
-      <div class="sidebar-section"><div class="sidebar-section-label">Finance</div>
-        <a href="billing.html" class="sidebar-link"><span class="icon">💳</span> Billing</a>
-      </div>
-    </nav>
-    <div class="sidebar-footer">
-      <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;background:rgba(255,255,255,.04)">
-        <div style="width:34px;height:34px;border-radius:8px;background:var(--navy-light);display:flex;align-items:center;justify-content:center;font-size:14px">👤</div>
-        <div style="flex:1;overflow:hidden"><div style="font-size:.82rem;color:var(--white);font-weight:500" id="sb-user">Admin</div>
-        <div style="font-size:.72rem;color:var(--slate)">Super Admin</div></div>
-        <button onclick="Auth.clear(); window.location.href='login.html';" style="background:none;border:none;color:var(--slate);font-size:16px;cursor:pointer">⏻</button>
-      </div>
-    </div>
-  </aside>
+<body data-shell="staff" data-active="admissions">
+<main class="main" id="main">
+<div class="page-head"><div><h1>Admissions</h1><p>Admit patients to a free bed, reserve equipment, and discharge.</p></div>
+  <button class="btn" id="new-btn">Admit patient</button></div>
 
-  <main class="admin-main">
-    <div class="admin-topbar">
-      <div>
-        <div class="admin-page-title">Admissions</div>
-        <div class="admin-page-subtitle">Manage patient admissions and discharges</div>
-      </div>
-      <div style="display:flex;gap:8px"><select id="filter-status" class="form-control" onchange="loadAdmissions()" style="width:150px"><option value="">All Status</option><option value="Active">Active</option><option value="Admitted">Admitted</option><option value="Discharged">Discharged</option></select><button class="btn btn-primary btn-sm" onclick="openAdmitModal()">+ New Admission</button></div>
-    </div>
-
-    <div class="admin-content">
-      <div class="card">
-        <div id="admissions-list"></div>
-      </div>
-    </div>
-  </main>
+<div class="card">
+  <div class="toolbar"><input class="input search" id="q" type="search" placeholder="Search patient, doctor or department" aria-label="Search admissions"><span class="muted small" id="count"></span></div>
+  <div class="table-wrap"><table class="data"><thead><tr><th>Patient</th><th>Department</th><th>Room and bed</th><th>Doctor</th><th>Type</th><th>Admitted</th><th></th></tr></thead><tbody id="body"></tbody></table></div>
 </div>
-
-<div id="admitModal" class="form-modal" onclick="if(event.target===this) closeAdmitModal()">
-  <div class="form-modal-content">
-    <h3 style="margin-top:0">New Admission</h3>
-    <div class="form-row"><div class="form-group"><label>Patient *</label><select id="adm-patient" class="form-control"></select></div><div class="form-group"><label>Doctor *</label><select id="adm-doctor" class="form-control"></select></div></div>
-    <div class="form-row"><div class="form-group"><label>Department *</label><select id="adm-dept" class="form-control" onchange="loadAdmissionEquipment()"></select></div><div class="form-group"><label>Room Type *</label><select id="adm-roomtype" class="form-control" onchange="loadAdmissionEquipment()"><option value="">Select...</option><option>General</option><option>ICU</option><option>Private</option><option>Semi-Private</option><option>Emergency</option></select></div></div>
-    <div class="form-row"><div class="form-group"><label>Admission Type *</label><select id="adm-type" class="form-control"><option>Emergency</option><option>Elective</option><option>Transfer</option></select></div><div class="form-group"><label>Diagnosis *</label><input id="adm-diagnosis" class="form-control" type="text"></div></div>
-    <div class="form-row full"><div class="form-group"><label>Equipment Required</label><select id="adm-equip" class="form-control" multiple size="5"></select><small style="margin-top:6px;color:var(--slate)">Hold Ctrl / Cmd to select multiple items.</small></div></div>
-    <div class="form-row full"><div class="form-group"><label>Notes</label><textarea id="adm-notes" class="form-control" rows="3"></textarea></div></div>
-    <div class="btn-group"><button class="btn btn-ghost" onclick="closeAdmitModal()">Cancel</button><button class="btn btn-primary" onclick="saveAdmitModal()">Admit</button></div>
+<div class="overlay" id="m-admit"><form class="modal wide" id="f-admit" novalidate>
+  <div class="modal-head"><h3>Admit patient</h3><button type="button" class="btn btn-ghost btn-sm" onclick="Modal.close('m-admit')" aria-label="Close">×</button></div>
+  <div class="modal-body stack"><div id="a-error" class="form-error hidden" role="alert"></div>
+    <div class="form-grid">
+      <div class="field full"><label for="a-patient">Patient</label><select class="select" id="a-patient" required></select></div>
+      <div class="field"><label for="a-dept">Department</label><select class="select" id="a-dept" required></select></div>
+      <div class="field"><label for="a-doctor">Admitting doctor</label><select class="select" id="a-doctor" required></select></div>
+      <div class="field"><label for="a-room">Room type</label><select class="select" id="a-room"><option>General</option><option>ICU</option><option>Emergency</option><option>Private</option><option>Semi-Private</option><option>Operation</option><option>Recovery</option></select></div>
+      <div class="field"><label for="a-type">Admission type</label><select class="select" id="a-type"><option>Elective</option><option>Emergency</option><option>Transfer</option></select></div>
+      <div class="field full"><label for="a-diag">Diagnosis</label><input class="input" id="a-diag" maxlength="1000" required></div>
+      <div class="field full"><label for="a-notes">Notes</label><input class="input" id="a-notes" maxlength="1000"></div>
+    </div>
+    <div class="field"><span class="label">Equipment to reserve (available in this department)</span><div class="chips" id="a-equip"><span class="hint">Choose a department first.</span></div></div>
+    <p class="hint">The system picks a free bed in the department and creates the admission bill.</p>
   </div>
-</div>
-
-<div id="dischargeModal" class="form-modal" onclick="if(event.target===this) closeDischargeModal()">
-  <div class="form-modal-content">
-    <h3 style="margin-top:0">Discharge Patient</h3>
-    <div class="form-row full"><div class="form-group"><label>Discharge Notes</label><textarea id="disc-notes" class="form-control" rows="4"></textarea></div></div>
-    <div class="btn-group"><button class="btn btn-ghost" onclick="closeDischargeModal()">Cancel</button><button class="btn btn-primary" onclick="saveDischargeModal()">Discharge</button></div>
-  </div>
-</div>
-
-<script src="../js/app.js"></script>
+  <div class="modal-foot"><button type="button" class="btn btn-secondary" onclick="Modal.close('m-admit')">Cancel</button><button class="btn" id="a-save" type="submit">Admit</button></div>
+</form></div>
+<div class="overlay" id="m-dis"><form class="modal" id="f-dis">
+  <div class="modal-head"><h3>Discharge patient</h3></div>
+  <div class="modal-body stack"><p id="dis-text" class="muted"></p><div class="field"><label for="dis-notes">Discharge notes</label><textarea class="textarea" id="dis-notes" maxlength="1000"></textarea></div></div>
+  <div class="modal-foot"><button type="button" class="btn btn-secondary" onclick="Modal.close('m-dis')">Cancel</button><button class="btn" id="dis-btn" type="submit">Discharge</button></div>
+</form></div>
+</main>
+<script src="/js/app.js"></script>
+<script src="/js/layout.js"></script>
 <script>
-Auth.requireAdmin();
-let admissions = [];
-let patients = [];
-let doctors = [];
-let currentDischargeId = null;
 
-async function loadData() {
-  try {
-    [patients, doctors, admissions] = await Promise.all([
-      API.get('/patients'),
-      API.get('/doctors'),
-      API.get('/resources/admissions/current')
-    ]);
-    populateSelects();
-    renderAdmissions(admissions);
-  } catch (e) {
-    const msg = e.message || 'Failed to load data';
-    Toast.error(msg);
-    if (/token|No token|Invalid token/i.test(msg)) { Auth.clear(); window.location.href = 'login.html'; }
+  const me = window.currentUser;
+  let rows = [], disId = null, equipIds = new Set();
+  if (me) { load(); lookups(); }
+  async function load() {
+    try { rows = await API.get('/resources/admissions/current'); render(); } catch (e) { Toast.error(e.message); }
   }
-}
-
-function populateSelects() {
-  const patSelect = document.getElementById('adm-patient');
-  const docSelect = document.getElementById('adm-doctor');
-  patSelect.innerHTML = '<option value="">Select patient...</option>' + patients.map(p => `<option value="${p.Patient_ID}">${p.Full_Name}</option>`).join('');
-  docSelect.innerHTML = '<option value="">Select doctor...</option>' + doctors.map(d => `<option value="${d.Doctor_ID}">${d.Full_Name}</option>`).join('');
-  loadDepartments();
-}
-
-async function loadDepartments() {
-  try {
-    const depts = await API.get('/resources/departments');
-    const select = document.getElementById('adm-dept');
-    select.innerHTML = '<option value="">Select...</option>' + depts.map(d => `<option value="${d.Department_ID}">${d.Name}</option>`).join('');
-  } catch (e) { }
-}
-
-async function loadAdmissionEquipment() {
-  const deptId = document.getElementById('adm-dept').value;
-  const roomType = document.getElementById('adm-roomtype').value;
-  const select = document.getElementById('adm-equip');
-  if (!deptId) {
-    select.innerHTML = '<option value="">Select department first</option>';
-    return;
+  function render() {
+    const q = $('#q').value.trim().toLowerCase();
+    const list = rows.filter((a) => !q || `${a.Patient_Name} ${a.Doctor_Name} ${a.Department} ${a.Diagnosis}`.toLowerCase().includes(q));
+    $('#count').textContent = `${list.length} admitted`;
+    setHTML('#body', list.length ? list.map((a) => html`<tr>
+      <td><div class="cell-main">${a.Patient_Name}</div><div class="cell-sub">${a.Diagnosis || ''}</div></td>
+      <td>${a.Department}</td><td class="num">${a.Room_Number} · ${a.Bed_Number}<div class="cell-sub">${a.Room_Type}</div></td>
+      <td>${a.Doctor_Name}</td><td>${Fmt.badge(a.Admission_Type === 'Emergency' ? 'Emergency' : 'Admitted', a.Admission_Type)}</td><td>${Fmt.date(a.Admission_Date)}</td>
+      <td><div class="actions"><a class="btn btn-sm btn-secondary" href="/patient/patient-record.html?id=${a.Patient_ID}">Record</a><button class="btn btn-sm" data-id="${a.Admission_ID}" data-name="${a.Patient_Name}">Discharge</button></div></td></tr>`) : html`<tr><td colspan="7">${emptyState('No one is admitted', 'Use Admit patient to start an admission.')}</td></tr>`);
   }
-  try {
-    const items = await API.get(`/resources/equipment?status=Available&department_id=${deptId}`);
-    const filtered = roomType ? items.filter(e => !e.Room_Type || e.Room_Type === roomType) : items;
-    select.innerHTML = filtered.length
-      ? filtered.map(e => `<option value="${e.Equipment_ID}">${e.Name} (${e.Equipment_Type})</option>`).join('')
-      : '<option value="">No available equipment</option>';
-  } catch (e) {
-    select.innerHTML = '<option value="">Unable to load equipment</option>';
+  $('#q').addEventListener('input', render);
+  async function lookups() {
+    const [pats, docs, depts] = await Promise.all([API.get('/patients'), API.get('/doctors'), API.get('/resources/departments')]).catch((e) => { Toast.error(e.message); return [[], [], []]; });
+    $('#a-patient').innerHTML = '<option value="">Select a patient</option>' + pats.map((p) => html`<option value="${p.Patient_ID}">${p.Full_Name} (ID ${p.Patient_ID})</option>`).join('');
+    $('#a-doctor').innerHTML = '<option value="">Select a doctor</option>' + docs.map((d) => html`<option value="${d.Doctor_ID}">${d.Full_Name}, ${d.Specialization}</option>`).join('');
+    $('#a-dept').innerHTML = '<option value="">Select a department</option>' + depts.map((d) => html`<option value="${d.Department_ID}">${d.Name}</option>`).join('');
   }
-}
-
-async function loadAdmissions() {
-  try {
-    admissions = await API.get('/resources/admissions/current');
-    renderAdmissions(admissions);
-  } catch (e) {
-    const msg = e.message || 'Failed to load';
-    Toast.error(msg);
-    if (/token|No token|Invalid token/i.test(msg)) { Auth.clear(); window.location.href = 'login.html'; }
-  }
-}
-
-function renderAdmissions(list) {
-  const container = document.getElementById('admissions-list');
-  if (!list.length) { container.innerHTML = '<div style="padding:40px;text-align:center;color:var(--slate)">No active admissions</div>'; return; }
-  container.innerHTML = list.map(a => `
-    <div class="admission-card">
-      <div class="admission-info">
-        <h4>${a.Patient_Name} <span style="color:var(--slate);font-size:.85rem">#${a.Patient_ID}</span></h4>
-        <div class="admission-meta">${a.Department} · Room ${a.Room_Number} Bed ${a.Bed_Number}</div>
-        <div class="admission-meta">Dr. ${a.Doctor_Name} · ${a.Diagnosis}</div>
-        <div class="admission-meta">Admitted: ${Fmt.date(a.Admission_Date)}</div>
-      </div>
-      <div style="display:flex;flex-direction:column;gap:8px;align-items:flex-end">
-        <div>${Fmt.status(a.Status || 'Admitted')}</div>
-        <button class="btn btn-sm btn-primary" onclick="prepareDischarge(${a.Admission_ID})">✓ Discharge</button>
-      </div>
-    </div>
-  `).join('');
-}
-
-function openAdmitModal() {
-  document.getElementById('adm-patient').value = '';
-  document.getElementById('adm-doctor').value = '';
-  document.getElementById('adm-dept').value = '';
-  document.getElementById('adm-roomtype').value = '';
-  document.getElementById('adm-equip').innerHTML = '<option value="">Select department first</option>';
-  document.getElementById('adm-type').value = 'Emergency';
-  document.getElementById('adm-diagnosis').value = '';
-  document.getElementById('adm-notes').value = '';
-  Modal.open('admitModal');
-}
-
-function closeAdmitModal() { Modal.close('admitModal'); }
-
-async function saveAdmitModal() {
-  const patId = parseInt(document.getElementById('adm-patient').value);
-  const selectedEquipment = Array.from(document.getElementById('adm-equip').selectedOptions).map(o => parseInt(o.value)).filter(Boolean);
-  const data = {
-    doctor_id: parseInt(document.getElementById('adm-doctor').value),
-    department_id: parseInt(document.getElementById('adm-dept').value),
-    room_type: document.getElementById('adm-roomtype').value,
-    admission_type: document.getElementById('adm-type').value,
-    diagnosis: document.getElementById('adm-diagnosis').value,
-    notes: document.getElementById('adm-notes').value || null,
-    equipment_ids: selectedEquipment
+  $('#a-dept').onchange = async () => {
+    equipIds.clear();
+    const d = $('#a-dept').value; if (!d) { setHTML('#a-equip', html`<span class="hint">Choose a department first.</span>`); return; }
+    try {
+      const list = await API.get(`/resources/equipment?status=Available&department_id=${d}`);
+      setHTML('#a-equip', list.length ? list.map((e) => html`<button type="button" class="chip" data-id="${e.Equipment_ID}">${e.Name}</button>`) : html`<span class="hint">No free equipment in this department.</span>`);
+    } catch (e) { Toast.error(e.message); }
   };
-  
-  if (!patId || !data.doctor_id || !data.department_id || !data.room_type || !data.diagnosis) return Toast.error('Please fill all required fields');
-  
-  try {
-    await API.post(`/patients/${patId}/admit`, data);
-    Toast.success('Patient admitted');
-    closeAdmitModal();
-    loadAdmissions();
-  } catch (e) { Toast.error(e.message); }
-}
+  $('#a-equip').addEventListener('click', (e) => {
+    const c = e.target.closest('.chip'); if (!c) return; const id = Number(c.dataset.id);
+    if (equipIds.has(id)) { equipIds.delete(id); c.classList.remove('active'); } else { equipIds.add(id); c.classList.add('active'); }
+  });
+  $('#new-btn').onclick = () => { $('#f-admit').reset(); equipIds.clear(); setHTML('#a-equip', html`<span class="hint">Choose a department first.</span>`); $('#a-error').classList.add('hidden'); Modal.open('m-admit'); };
+  $('#f-admit').addEventListener('submit', async (e) => {
+    e.preventDefault(); const err = $('#a-error'); err.classList.add('hidden');
+    const pid = $('#a-patient').value;
+    if (!pid || !$('#a-dept').value || !$('#a-doctor').value || !$('#a-diag').value.trim()) { err.textContent = 'Choose a patient, department and doctor, and enter a diagnosis.'; err.classList.remove('hidden'); return; }
+    try {
+      await withBusy($('#a-save'), async () => {
+        await API.post(`/patients/${pid}/admit`, { doctor_id: Number($('#a-doctor').value), department_id: Number($('#a-dept').value), room_type: $('#a-room').value, admission_type: $('#a-type').value, diagnosis: $('#a-diag').value.trim(), notes: $('#a-notes').value.trim() || null, equipment_ids: [...equipIds] });
+        Toast.success('Patient admitted'); Modal.close('m-admit'); load();
+      });
+    } catch (ex) { err.textContent = ex.message.replace(/^NO_BED_AVAILABLE:\s*/, ''); err.classList.remove('hidden'); }
+  });
+  $('#body').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-id]'); if (!b) return;
+    disId = b.dataset.id; $('#dis-text').textContent = `Discharge ${b.dataset.name}? The bed and equipment are released.`; $('#dis-notes').value = ''; Modal.open('m-dis');
+  });
+  $('#f-dis').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      await withBusy($('#dis-btn'), async () => {
+        await API.post(`/patients/admissions/${disId}/discharge`, { notes: $('#dis-notes').value.trim() || null });
+        Toast.success('Patient discharged'); Modal.close('m-dis'); load();
+      });
+    } catch (ex) { Toast.error(ex.message); }
+  });
 
-function prepareDischarge(admissionId) {
-  currentDischargeId = admissionId;
-  document.getElementById('disc-notes').value = '';
-  Modal.open('dischargeModal');
-}
-
-function closeDischargeModal() { Modal.close('dischargeModal'); }
-
-async function saveDischargeModal() {
-  const notes = document.getElementById('disc-notes').value;
-  try {
-    await API.post(`/patients/admissions/${currentDischargeId}/discharge`, { notes: notes || null });
-    Toast.success('Patient discharged');
-    closeDischargeModal();
-    loadAdmissions();
-  } catch (e) { Toast.error(e.message); }
-}
-
-loadData();
 </script>
 </body>
 </html>

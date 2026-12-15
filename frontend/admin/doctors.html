@@ -3,202 +3,82 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Doctors — MediCore Admin</title>
-  <link rel="stylesheet" href="../main.css">
-  <style>
-    .doctor-card { display:grid; grid-template-columns:1fr auto; gap:16px; padding:16px; background:var(--card-bg); border:1px solid var(--border); border-radius:var(--radius); align-items:center; }
-    .doctor-info h4 { margin:0; color:var(--white); }
-    .doctor-meta { font-size:.85rem; color:var(--slate); margin-top:4px; }
-    .form-modal { display:none; position:fixed; inset:0; background:rgba(0,0,0,.5); z-index:100; align-items:center; justify-content:center; }
-    .form-modal.open { display:flex; }
-    .form-modal-content { background:var(--bg); border:1px solid var(--border); border-radius:var(--radius); padding:24px; max-width:600px; width:90%; max-height:90vh; overflow-y:auto; }
-    .form-row { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:16px; }
-    .form-row.full { grid-template-columns:1fr; }
-    .form-group { display:flex; flex-direction:column; }
-    .form-group label { font-size:.85rem; color:var(--slate); margin-bottom:6px; font-weight:500; }
-    .form-control { padding:8px 12px; background:rgba(255,255,255,.04); border:1px solid var(--border); border-radius:6px; color:var(--white); font-size:.9rem; }
-    .form-control:focus { outline:none; border-color:var(--emerald); }
-    .btn-group { display:flex; gap:8px; margin-top:20px; justify-content:flex-end; }
-  </style>
+  <title>Doctors</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap">
+  <link rel="stylesheet" href="/main.css">
 </head>
-<body>
-<div class="admin-layout">
-  <aside class="sidebar" id="sidebar">
-    <div class="sidebar-header"><a href="../index.html" class="nav-logo"><div class="nav-logo-icon">🏥</div><span class="nav-logo-text">Medi<span>Core</span></span></a></div>
-    <nav class="sidebar-nav">
-      <div class="sidebar-section"><div class="sidebar-section-label">Main</div>
-        <a href="dashboard.html" class="sidebar-link"><span class="icon">📊</span> Dashboard</a>
-        <a href="patients.html"  class="sidebar-link"><span class="icon">🧑‍⚕️</span> Patients</a>
-        <a href="doctors.html"   class="sidebar-link active"><span class="icon">👨‍⚕️</span> Doctors</a>
-        <a href="appointments.html" class="sidebar-link"><span class="icon">📅</span> Appointments</a>
-      </div>
-      <div class="sidebar-section"><div class="sidebar-section-label">Resources</div>
-        <a href="resources.html" class="sidebar-link"><span class="icon">🛏️</span> Beds & Rooms</a>
-        <a href="equipment.html" class="sidebar-link"><span class="icon">🔧</span> Equipment</a>
-        <a href="admissions.html" class="sidebar-link"><span class="icon">🏥</span> Admissions</a>
-      </div>
-      <div class="sidebar-section"><div class="sidebar-section-label">Finance</div>
-        <a href="billing.html" class="sidebar-link"><span class="icon">💳</span> Billing</a>
-      </div>
-    </nav>
-    <div class="sidebar-footer">
-      <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;background:rgba(255,255,255,.04)">
-        <div style="width:34px;height:34px;border-radius:8px;background:var(--navy-light);display:flex;align-items:center;justify-content:center;font-size:14px">👤</div>
-        <div style="flex:1;overflow:hidden"><div style="font-size:.82rem;color:var(--white);font-weight:500" id="sb-user">Admin</div>
-        <div style="font-size:.72rem;color:var(--slate)">Super Admin</div></div>
-        <button onclick="Auth.clear(); window.location.href='login.html';" style="background:none;border:none;color:var(--slate);font-size:16px;cursor:pointer">⏻</button>
-      </div>
-    </div>
-  </aside>
+<body data-shell="staff" data-active="doctors">
+<main class="main" id="main">
+<div class="page-head"><div><h1>Doctors</h1><p>Staff who can see patients, write prescriptions and take bookings.</p></div>
+  <button class="btn" id="new-btn" hidden>Add doctor</button></div>
 
-  <main class="admin-main">
-    <div class="admin-topbar">
-      <div>
-        <div class="admin-page-title">Doctors</div>
-        <div class="admin-page-subtitle">Manage hospital doctors and their specializations</div>
-      </div>
-      <button class="btn btn-primary btn-sm" onclick="openDoctorModal()">+ Add Doctor</button>
-    </div>
-
-    <div class="admin-content">
-      <div class="card">
-        <div class="card-header">
-          <h4>All Doctors</h4>
-          <input id="search-doctors" class="form-control" style="width:250px" placeholder="Search by name, email..." onkeyup="filterDoctors()">
-        </div>
-        <div id="doctors-list"></div>
-      </div>
-    </div>
-  </main>
-</div>
-
-<div id="doctorModal" class="form-modal" onclick="if(event.target===this) closeDoctorModal()">
-  <div class="form-modal-content">
-    <h3 style="margin-top:0" id="modal-title">Add Doctor</h3>
-    <div class="form-row"><div class="form-group"><label>Full Name *</label><input id="doc-name" class="form-control" type="text"></div><div class="form-group"><label>Email *</label><input id="doc-email" class="form-control" type="email"></div></div>
-    <div class="form-row"><div class="form-group"><label>Phone</label><input id="doc-phone" class="form-control" type="tel"></div><div class="form-group"><label>Department *</label><select id="doc-dept" class="form-control"></select></div></div>
-    <div class="form-row"><div class="form-group"><label>Specialization *</label><input id="doc-spec" class="form-control" type="text"></div><div class="form-group"><label>License Number</label><input id="doc-license" class="form-control" type="text"></div></div>
-    <div class="form-row full"><div class="form-group"><label><input id="doc-available" type="checkbox" checked> Available for appointments</label></div></div>
-    <div class="btn-group"><button class="btn btn-ghost" onclick="closeDoctorModal()">Cancel</button><button class="btn btn-primary" onclick="saveDoctorModal()">Save</button></div>
-  </div>
-</div>
-
-<script src="../js/app.js"></script>
+<div class="card"><div class="toolbar"><input class="input search" id="q" type="search" placeholder="Search by name or specialization" aria-label="Search doctors"><select class="select" id="f-dept" aria-label="Department"><option value="">All departments</option></select></div>
+<div class="table-wrap"><table class="data"><thead><tr><th>Doctor</th><th>Department</th><th>Contact</th><th>Availability</th><th></th></tr></thead><tbody id="body"></tbody></table></div></div><div class="overlay" id="m-doc"><form class="modal wide" id="f-m-doc" novalidate>
+  <div class="modal-head"><h3 id="m-doc-title">Add doctor</h3><button type="button" class="btn btn-ghost btn-sm" onclick="Modal.close('m-doc')" aria-label="Close">×</button></div>
+  <div class="modal-body stack"><div id="m-doc-error" class="form-error hidden" role="alert"></div><div class="form-grid">
+  <div class="field full"><label for="d-name">Full name</label><input class="input" id="d-name" name="full_name" maxlength="150" placeholder="Dr. Firstname Lastname"></div>
+  <div class="field"><label for="d-spec">Specialization</label><input class="input" id="d-spec" name="specialization" maxlength="100"></div>
+  <div class="field"><label for="d-dept">Department</label><select class="select" id="d-dept" name="department_id"></select></div>
+  <div class="field"><label for="d-phone">Phone</label><input class="input" id="d-phone" name="phone" type="tel"></div>
+  <div class="field"><label for="d-email">Email (used to sign in)</label><input class="input" id="d-email" name="email" type="email"></div>
+  <div class="field"><label for="d-lic">Licence number</label><input class="input" id="d-lic" name="license_number" maxlength="50"></div>
+  <div class="field"><label for="d-pass">Password</label><input class="input" id="d-pass" name="password" type="password" autocomplete="new-password" placeholder="At least 8 characters"><span class="hint" id="d-pass-hint">Needed so the doctor can sign in.</span></div>
+</div></div>
+  <div class="modal-foot"><button type="button" class="btn btn-secondary" onclick="Modal.close('m-doc')">Cancel</button><button class="btn" id="save-doc" type="submit">Save</button></div>
+</form></div>
+</main>
+<script src="/js/app.js"></script>
+<script src="/js/layout.js"></script>
 <script>
-Auth.requireAdmin();
-let doctors = [];
-let currentEditId = null;
 
-async function loadDepartments() {
-  try {
-    const depts = await API.get('/resources/departments');
-    const select = document.getElementById('doc-dept');
-    select.innerHTML = depts.map(d => `<option value="${d.Department_ID}">${d.Name}</option>`).join('');
-  } catch (e) { Toast.error('Failed to load departments'); }
-}
-
-async function loadDoctors() {
-  try {
-    doctors = await API.get('/doctors');
-    renderDoctors(doctors);
-  } catch (e) {
-    const msg = e.message || 'Failed to load doctors';
-    Toast.error(msg);
-    if (/token|No token|Invalid token/i.test(msg)) { Auth.clear(); window.location.href = 'login.html'; }
+  const me = window.currentUser; const isAdmin = me && ['Super Admin', 'Admin'].includes(me.role);
+  let rows = [], depts = [], editId = null;
+  if (me) init();
+  if (isAdmin) $('#new-btn').hidden = false;
+  async function init() {
+    depts = await API.get('/resources/departments').catch(() => []);
+    const opts = depts.map((d) => html`<option value="${d.Department_ID}">${d.Name}</option>`).join('');
+    $('#d-dept').innerHTML = opts; $('#f-dept').innerHTML = '<option value="">All departments</option>' + opts;
+    load();
   }
-}
+  async function load() { try { rows = await API.get('/doctors'); render(); } catch (e) { Toast.error(e.message); } }
+  function render() {
+    const q = $('#q').value.trim().toLowerCase(), d = $('#f-dept').value;
+    const list = rows.filter((r) => (!d || String(r.Department_ID) === d) && (!q || `${r.Full_Name} ${r.Specialization}`.toLowerCase().includes(q)));
+    setHTML('#body', list.length ? list.map((r) => html`<tr>
+      <td><div class="row"><span class="avatar">${Fmt.initials(r.Full_Name)}</span><div><div class="cell-main">${r.Full_Name}</div><div class="cell-sub">${r.Specialization}</div></div></div></td>
+      <td>${r.Department}</td><td><div>${r.Phone || '—'}</div><div class="cell-sub">${r.Email || ''}</div></td>
+      <td>${r.Is_Available ? Fmt.badge('Available') : Fmt.badge('Maintenance', 'Away')}</td>
+      <td>${isAdmin ? html`<div class="actions"><button class="btn btn-sm btn-secondary" data-act="edit" data-id="${r.Doctor_ID}">Edit</button><button class="btn btn-sm btn-ghost" data-act="toggle" data-id="${r.Doctor_ID}">${r.Is_Available ? 'Mark away' : 'Mark available'}</button><button class="btn btn-sm btn-danger" data-act="del" data-id="${r.Doctor_ID}">Remove</button></div>` : ''}</td></tr>`) : html`<tr><td colspan="5">${emptyState('No doctors found')}</td></tr>`);
+  }
+  $('#q').addEventListener('input', render); $('#f-dept').addEventListener('change', render);
+  function openForm(r) {
+    editId = r ? r.Doctor_ID : null; $('#m-doc-title').textContent = r ? 'Edit doctor' : 'Add doctor';
+    const f = $('#f-m-doc'); f.reset(); $('#m-doc-error').classList.add('hidden');
+    $('#d-lic').closest('.field').classList.toggle('hidden', !!r); $('#d-pass').closest('.field').classList.toggle('hidden', !!r);
+    if (r) { f.elements.full_name.value = r.Full_Name; f.elements.specialization.value = r.Specialization; f.elements.department_id.value = r.Department_ID; f.elements.phone.value = r.Phone || ''; f.elements.email.value = r.Email || ''; }
+    Modal.open('m-doc');
+  }
+  $('#new-btn').onclick = () => openForm(null);
+  $('#body').addEventListener('click', async (e) => {
+    const b = e.target.closest('button[data-act]'); if (!b) return; const id = Number(b.dataset.id); const r = rows.find((x) => x.Doctor_ID === id);
+    try {
+      if (b.dataset.act === 'edit') openForm(r);
+      if (b.dataset.act === 'toggle') { await API.patch(`/doctors/${id}/availability`, { is_available: !r.Is_Available }); load(); }
+      if (b.dataset.act === 'del') { if (!await confirmDialog(`Remove ${r.Full_Name}? They can no longer sign in or take bookings.`, { confirmLabel: 'Remove', danger: true })) return; await API.delete('/doctors/' + id); Toast.success('Doctor removed'); load(); }
+    } catch (ex) { Toast.error(ex.message); }
+  });
+  $('#f-m-doc').addEventListener('submit', async (e) => {
+    e.preventDefault(); const err = $('#m-doc-error'); err.classList.add('hidden');
+    const v = formValues(e.target); v.department_id = Number(v.department_id);
+    if (editId) { delete v.password; delete v.license_number; v.is_available = rows.find((x) => x.Doctor_ID === editId).Is_Available ? 1 : 0; }
+    else if (!v.password) delete v.password;
+    try { await withBusy($('#save-doc'), async () => { if (editId) await API.put('/doctors/' + editId, v); else await API.post('/doctors', v); Toast.success('Doctor saved'); Modal.close('m-doc'); load(); }); }
+    catch (ex) { err.textContent = ex.message; err.classList.remove('hidden'); }
+  });
 
-
-function renderDoctors(list) {
-  const container = document.getElementById('doctors-list');
-  if (!list.length) { container.innerHTML = '<div style="padding:40px;text-align:center;color:var(--slate)">No doctors found</div>'; return; }
-  container.innerHTML = list.map(d => `
-    <div class="doctor-card">
-      <div class="doctor-info">
-        <h4>${d.Full_Name}</h4>
-        <div class="doctor-meta">${d.Specialization} • ${d.Department || 'Unassigned'}</div>
-        <div class="doctor-meta">${d.Email} • ${d.Phone}</div>
-      </div>
-      <div style="display:flex;gap:8px">
-        <button class="btn btn-sm btn-ghost" onclick="editDoctor(${d.Doctor_ID})">✎ Edit</button>
-        <button class="btn btn-sm btn-ghost" onclick="deleteDoctor(${d.Doctor_ID})" style="color:var(--red)">🗑 Delete</button>
-      </div>
-    </div>
-  `).join('');
-}
-
-function filterDoctors() {
-  const query = document.getElementById('search-doctors').value.toLowerCase();
-  const filtered = doctors.filter(d => d.Full_Name.toLowerCase().includes(query) || d.Email.toLowerCase().includes(query));
-  renderDoctors(filtered);
-}
-
-function openDoctorModal() {
-  currentEditId = null;
-  document.getElementById('modal-title').textContent = 'Add Doctor';
-  document.getElementById('doc-name').value = '';
-  document.getElementById('doc-email').value = '';
-  document.getElementById('doc-phone').value = '';
-  document.getElementById('doc-spec').value = '';
-  document.getElementById('doc-license').value = '';
-  document.getElementById('doc-available').checked = true;
-  Modal.open('doctorModal');
-}
-
-function closeDoctorModal() { Modal.close('doctorModal'); }
-
-async function editDoctor(id) {
-  const doc = doctors.find(d => d.Doctor_ID === id);
-  if (!doc) return;
-  currentEditId = id;
-  document.getElementById('modal-title').textContent = 'Edit Doctor';
-  document.getElementById('doc-name').value = doc.Full_Name;
-  document.getElementById('doc-email').value = doc.Email || '';
-  document.getElementById('doc-phone').value = doc.Phone || '';
-  document.getElementById('doc-spec').value = doc.Specialization || '';
-  document.getElementById('doc-license').value = doc.License_Number || '';
-  document.getElementById('doc-available').checked = doc.Is_Available;
-  if (doc.Department_ID) document.getElementById('doc-dept').value = doc.Department_ID;
-  Modal.open('doctorModal');
-}
-
-async function saveDoctorModal() {
-  const data = {
-    full_name: document.getElementById('doc-name').value,
-    email: document.getElementById('doc-email').value,
-    phone: document.getElementById('doc-phone').value,
-    specialization: document.getElementById('doc-spec').value,
-    department_id: parseInt(document.getElementById('doc-dept').value),
-    license_number: document.getElementById('doc-license').value,
-    is_available: document.getElementById('doc-available').checked ? 1 : 0
-  };
-  
-  if (!data.full_name || !data.specialization || !data.department_id) return Toast.error('Please fill required fields');
-  
-  try {
-    if (currentEditId) {
-      await API.put(`/doctors/${currentEditId}`, data);
-      Toast.success('Doctor updated');
-    } else {
-      await API.post('/doctors', data);
-      Toast.success('Doctor added');
-    }
-    closeDoctorModal();
-    loadDoctors();
-  } catch (e) { Toast.error(e.message); }
-}
-
-async function deleteDoctor(id) {
-  if (!confirm('Delete this doctor? This cannot be undone.')) return;
-  try {
-    await API.delete(`/doctors/${id}`);
-    Toast.success('Doctor deleted');
-    loadDoctors();
-  } catch (e) { Toast.error(e.message); }
-}
-
-loadDepartments();
-loadDoctors();
 </script>
 </body>
 </html>

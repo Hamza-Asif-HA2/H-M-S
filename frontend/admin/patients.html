@@ -3,204 +3,110 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Patients — MediCore Admin</title>
-  <link rel="stylesheet" href="../main.css">
-  <style>
-    .patient-card { display:grid; grid-template-columns:1fr auto; gap:16px; padding:16px; background:var(--card-bg); border:1px solid var(--border); border-radius:var(--radius); align-items:center; }
-    .patient-info h4 { margin:0; color:var(--white); }
-    .patient-meta { font-size:.85rem; color:var(--slate); margin-top:4px; }
-    .form-modal { display:none; position:fixed; inset:0; background:rgba(0,0,0,.5); z-index:100; align-items:center; justify-content:center; }
-    .form-modal.open { display:flex; }
-    .form-modal-content { background:var(--bg); border:1px solid var(--border); border-radius:var(--radius); padding:24px; max-width:600px; width:90%; max-height:90vh; overflow-y:auto; }
-    .form-row { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:16px; }
-    .form-row.full { grid-template-columns:1fr; }
-    .form-group { display:flex; flex-direction:column; }
-    .form-group label { font-size:.85rem; color:var(--slate); margin-bottom:6px; font-weight:500; }
-    .form-control { padding:8px 12px; background:rgba(255,255,255,.04); border:1px solid var(--border); border-radius:6px; color:var(--white); font-size:.9rem; }
-    .form-control:focus { outline:none; border-color:var(--emerald); }
-    .btn-group { display:flex; gap:8px; margin-top:20px; justify-content:flex-end; }
-  </style>
+  <title>Patients</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap">
+  <link rel="stylesheet" href="/main.css">
 </head>
-<body>
-<div class="admin-layout">
-  <aside class="sidebar" id="sidebar">
-    <div class="sidebar-header"><a href="../index.html" class="nav-logo"><div class="nav-logo-icon">🏥</div><span class="nav-logo-text">Medi<span>Core</span></span></a></div>
-    <nav class="sidebar-nav">
-      <div class="sidebar-section"><div class="sidebar-section-label">Main</div>
-        <a href="dashboard.html" class="sidebar-link"><span class="icon">📊</span> Dashboard</a>
-        <a href="patients.html"  class="sidebar-link active"><span class="icon">🧑‍⚕️</span> Patients</a>
-        <a href="doctors.html"   class="sidebar-link"><span class="icon">👨‍⚕️</span> Doctors</a>
-        <a href="appointments.html" class="sidebar-link"><span class="icon">📅</span> Appointments</a>
-      </div>
-      <div class="sidebar-section"><div class="sidebar-section-label">Resources</div>
-        <a href="resources.html" class="sidebar-link"><span class="icon">🛏️</span> Beds & Rooms</a>
-        <a href="equipment.html" class="sidebar-link"><span class="icon">🔧</span> Equipment</a>
-        <a href="admissions.html" class="sidebar-link"><span class="icon">🏥</span> Admissions</a>
-      </div>
-      <div class="sidebar-section"><div class="sidebar-section-label">Finance</div>
-        <a href="billing.html" class="sidebar-link"><span class="icon">💳</span> Billing</a>
-      </div>
-    </nav>
-    <div class="sidebar-footer">
-      <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;background:rgba(255,255,255,.04)">
-        <div style="width:34px;height:34px;border-radius:8px;background:var(--navy-light);display:flex;align-items:center;justify-content:center;font-size:14px">👤</div>
-        <div style="flex:1;overflow:hidden"><div style="font-size:.82rem;color:var(--white);font-weight:500" id="sb-user">Admin</div>
-        <div style="font-size:.72rem;color:var(--slate)">Super Admin</div></div>
-        <button onclick="Auth.clear(); window.location.href='login.html';" style="background:none;border:none;color:var(--slate);font-size:16px;cursor:pointer">⏻</button>
-      </div>
-    </div>
-  </aside>
+<body data-shell="staff" data-active="patients">
+<main class="main" id="main">
+<div class="page-head"><div><h1>Patients</h1><p>Register patients, update contact details and reset portal PINs.</p></div>
+  <button class="btn" id="new-btn">Register patient</button></div>
 
-  <main class="admin-main">
-    <div class="admin-topbar">
-      <div>
-        <div class="admin-page-title">Patients</div>
-        <div class="admin-page-subtitle">Manage hospital patients</div>
-      </div>
-      <button class="btn btn-primary btn-sm" onclick="openPatientModal()">+ Add Patient</button>
-    </div>
-
-    <div class="admin-content">
-      <div class="card">
-        <div class="card-header">
-          <h4>All Patients</h4>
-          <input id="search-patients" class="form-control" style="width:250px" placeholder="Search by name, ID, phone..." onkeyup="filterPatients()">
-        </div>
-        <div id="patients-list"></div>
-      </div>
-    </div>
-  </main>
+<div class="card">
+  <div class="toolbar"><input class="input search" id="q" type="search" placeholder="Search by name, phone or ID" aria-label="Search patients"><span class="muted small" id="count"></span></div>
+  <div class="table-wrap"><table class="data" id="tbl"><thead><tr><th>ID</th><th>Patient</th><th>Age</th><th>Blood</th><th>Phone</th><th>Registered</th><th></th></tr></thead><tbody id="body"></tbody></table></div>
 </div>
-
-<div id="patientModal" class="form-modal" onclick="if(event.target===this) closePatientModal()">
-  <div class="form-modal-content">
-    <h3 style="margin-top:0" id="modal-title">Add Patient</h3>
-    <div class="form-row"><div class="form-group"><label>Full Name *</label><input id="pat-name" class="form-control" type="text"></div><div class="form-group"><label>Email</label><input id="pat-email" class="form-control" type="email"></div></div>
-    <div class="form-row"><div class="form-group"><label>Phone *</label><input id="pat-phone" class="form-control" type="tel"></div><div class="form-group"><label>Date of Birth *</label><input id="pat-dob" class="form-control" type="date"></div></div>
-    <div class="form-row"><div class="form-group"><label>Gender</label><select id="pat-gender" class="form-control"><option value="">Select...</option><option>Male</option><option>Female</option><option>Other</option></select></div><div class="form-group"><label>Blood Group</label><select id="pat-blood" class="form-control"><option value="">Select...</option><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>AB+</option><option>AB-</option><option>O+</option><option>O-</option></select></div></div>
-    <div class="form-row"><div class="form-group"><label>Address</label><input id="pat-address" class="form-control" type="text"></div><div class="form-group"><label>Emergency Contact Name</label><input id="pat-ecn" class="form-control" type="text"></div></div>
-    <div class="form-row"><div class="form-group"><label>Emergency Contact Phone</label><input id="pat-ecp" class="form-control" type="tel"></div><div class="form-group"><label>Portal PIN</label><input id="pat-pin" class="form-control" type="text" placeholder="4-6 digits"></div></div>
-    <div class="btn-group"><button class="btn btn-ghost" onclick="closePatientModal()">Cancel</button><button class="btn btn-primary" onclick="savePatientModal()">Save</button></div>
-  </div>
-</div>
-
-<script src="../js/app.js"></script>
+<div class="overlay" id="m-patient"><form class="modal wide" id="f-patient" novalidate>
+  <div class="modal-head"><h3 id="m-title">Register patient</h3><button type="button" class="btn btn-ghost btn-sm" onclick="Modal.close('m-patient')" aria-label="Close">×</button></div>
+  <div class="modal-body stack"><div id="f-error" class="form-error hidden" role="alert"></div>
+    <div class="form-grid">
+      <div class="field full" data-new><label for="full_name">Full name</label><input class="input" id="full_name" name="full_name" maxlength="150"></div>
+      <div class="field" data-new><label for="date_of_birth">Date of birth</label><input class="input" id="date_of_birth" name="date_of_birth" type="date"></div>
+      <div class="field" data-new><label for="gender">Gender</label><select class="select" id="gender" name="gender"><option>Male</option><option>Female</option><option>Other</option></select></div>
+      <div class="field" data-new><label for="blood_group">Blood group</label><select class="select" id="blood_group" name="blood_group"><option value="">Unknown</option><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>AB+</option><option>AB-</option><option>O+</option><option>O-</option></select></div>
+      <div class="field"><label for="phone">Phone</label><input class="input" id="phone" name="phone" type="tel"></div>
+      <div class="field full"><label for="email">Email</label><input class="input" id="email" name="email" type="email"></div>
+      <div class="field full"><label for="address">Address</label><input class="input" id="address" name="address" maxlength="500"></div>
+      <div class="field"><label for="emergency_contact_name">Emergency contact</label><input class="input" id="emergency_contact_name" name="emergency_contact_name"></div>
+      <div class="field"><label for="emergency_contact_phone">Emergency phone</label><input class="input" id="emergency_contact_phone" name="emergency_contact_phone" type="tel"></div>
+    </div><p class="hint" data-new>A random 6 digit portal PIN is generated and shown once after saving.</p></div>
+  <div class="modal-foot"><button type="button" class="btn btn-secondary" onclick="Modal.close('m-patient')">Cancel</button><button class="btn" id="save-btn" type="submit">Save</button></div>
+</form></div>
+<div class="overlay" id="m-pin"><div class="modal" style="width:min(420px,100%)"><div class="modal-head"><h3>Portal sign-in details</h3></div>
+  <div class="modal-body stack"><p class="muted">Give these to the patient. The PIN is not shown again.</p><dl class="kv"><dt>Patient ID</dt><dd class="num" id="pin-id"></dd><dt>PIN</dt><dd class="num" id="pin-val" style="font-size:1.4rem;letter-spacing:.15em"></dd></dl></div>
+  <div class="modal-foot"><button class="btn" onclick="Modal.close('m-pin')">Done</button></div></div></div>
+</main>
+<script src="/js/app.js"></script>
+<script src="/js/layout.js"></script>
 <script>
-Auth.requireAdmin();
-let patients = [];
-let currentEditId = null;
 
-async function loadPatients() {
-  try {
-    patients = await API.get('/patients');
-    renderPatients(patients);
-  } catch (e) { Toast.error('Failed to load patients'); }
-}
-
-function renderPatients(list) {
-  const container = document.getElementById('patients-list');
-  if (!list.length) { container.innerHTML = '<div style="padding:40px;text-align:center;color:var(--slate)">No patients found</div>'; return; }
-  container.innerHTML = list.map(p => `
-    <div class="patient-card">
-      <div class="patient-info">
-        <h4>#${p.Patient_ID} · ${p.Full_Name}</h4>
-        <div class="patient-meta">${p.Gender || '—'} · ${p.Blood_Group || '—'} · Age ${p.Age || '—'}</div>
-        <div class="patient-meta">${p.Phone} · ${p.Email || 'No email'}</div>
-        <div class="patient-meta">Registered: ${Fmt.date(p.Registration_Date)}</div>
-      </div>
-      <div style="display:flex;gap:8px">
-        <button class="btn btn-sm btn-ghost" onclick="editPatient(${p.Patient_ID})">✎ Edit</button>
-        <button class="btn btn-sm btn-ghost" onclick="deletePatient(${p.Patient_ID})" style="color:var(--red)">🗑 Delete</button>
-      </div>
-    </div>
-  `).join('');
-}
-
-function filterPatients() {
-  const query = document.getElementById('search-patients').value.toLowerCase();
-  const filtered = patients.filter(p => 
-    p.Full_Name.toLowerCase().includes(query) || 
-    p.Phone.toLowerCase().includes(query) || 
-    p.Patient_ID.toString().includes(query)
-  );
-  renderPatients(filtered);
-}
-
-function openPatientModal() {
-  currentEditId = null;
-  document.getElementById('modal-title').textContent = 'Add Patient';
-  document.getElementById('pat-name').value = '';
-  document.getElementById('pat-email').value = '';
-  document.getElementById('pat-phone').value = '';
-  document.getElementById('pat-dob').value = '';
-  document.getElementById('pat-gender').value = '';
-  document.getElementById('pat-blood').value = '';
-  document.getElementById('pat-address').value = '';
-  document.getElementById('pat-ecn').value = '';
-  document.getElementById('pat-ecp').value = '';
-  document.getElementById('pat-pin').value = '';
-  Modal.open('patientModal');
-}
-
-function closePatientModal() { Modal.close('patientModal'); }
-
-async function editPatient(id) {
-  const pat = patients.find(p => p.Patient_ID === id);
-  if (!pat) return;
-  currentEditId = id;
-  document.getElementById('modal-title').textContent = 'Edit Patient';
-  document.getElementById('pat-name').value = pat.Full_Name;
-  document.getElementById('pat-email').value = pat.Email || '';
-  document.getElementById('pat-phone').value = pat.Phone || '';
-  document.getElementById('pat-dob').value = pat.Date_Of_Birth ? pat.Date_Of_Birth.split('T')[0] : '';
-  document.getElementById('pat-gender').value = pat.Gender || '';
-  document.getElementById('pat-blood').value = pat.Blood_Group || '';
-  document.getElementById('pat-address').value = pat.Address || '';
-  document.getElementById('pat-ecn').value = pat.Emergency_Contact_Name || '';
-  document.getElementById('pat-ecp').value = pat.Emergency_Contact_Phone || '';
-  document.getElementById('pat-pin').value = pat.Portal_PIN || '';
-  Modal.open('patientModal');
-}
-
-async function savePatientModal() {
-  const data = {
-    full_name: document.getElementById('pat-name').value,
-    email: document.getElementById('pat-email').value || null,
-    phone: document.getElementById('pat-phone').value,
-    date_of_birth: document.getElementById('pat-dob').value,
-    gender: document.getElementById('pat-gender').value || null,
-    blood_group: document.getElementById('pat-blood').value || null,
-    address: document.getElementById('pat-address').value || null,
-    emergency_contact_name: document.getElementById('pat-ecn').value || null,
-    emergency_contact_phone: document.getElementById('pat-ecp').value || null,
-    portal_pin: document.getElementById('pat-pin').value || '0000'
-  };
-  
-  if (!data.full_name || !data.phone || !data.date_of_birth) return Toast.error('Please fill required fields');
-  
-  try {
-    if (currentEditId) {
-      await API.put(`/patients/${currentEditId}`, data);
-      Toast.success('Patient updated');
-    } else {
-      await API.post('/patients', data);
-      Toast.success('Patient added');
+  const me = window.currentUser; const canDelete = me && ['Super Admin', 'Admin'].includes(me.role);
+  let patients = [], editId = null;
+  if (me) load();
+  async function load() {
+    try { patients = await API.get('/patients'); render(); } catch (e) { Toast.error(e.message); }
+  }
+  function render() {
+    const q = $('#q').value.trim().toLowerCase();
+    const list = patients.filter((p) => !q || `${p.Patient_ID} ${p.Full_Name} ${p.Phone}`.toLowerCase().includes(q));
+    $('#count').textContent = `${list.length} of ${patients.length}`;
+    setHTML('#body', list.length ? list.map((p) => html`<tr>
+      <td class="num">${p.Patient_ID}</td>
+      <td><div class="cell-main">${p.Full_Name}</div><div class="cell-sub">${p.Email || ''}</div></td>
+      <td class="num">${p.Age ?? '—'} ${p.Gender ? '· ' + p.Gender[0] : ''}</td>
+      <td>${p.Blood_Group ? html`<span class="badge badge-bad plain">${p.Blood_Group}</span>` : '—'}</td>
+      <td class="num">${p.Phone}</td><td>${Fmt.date(p.Registration_Date)}</td>
+      <td><div class="actions">
+        <a class="btn btn-sm btn-secondary" href="/patient/patient-record.html?id=${p.Patient_ID}">Record</a>
+        <button class="btn btn-sm btn-secondary" data-act="edit" data-id="${p.Patient_ID}">Edit</button>
+        <button class="btn btn-sm btn-ghost" data-act="pin" data-id="${p.Patient_ID}">Reset PIN</button>
+        ${canDelete ? html`<button class="btn btn-sm btn-danger" data-act="del" data-id="${p.Patient_ID}">Remove</button>` : ''}
+      </div></td></tr>`) : html`<tr><td colspan="7">${emptyState('No patients found', 'Try a different search or register a new patient.')}</td></tr>`);
+  }
+  $('#q').addEventListener('input', render);
+  function openForm(p) {
+    editId = p ? p.Patient_ID : null;
+    $('#m-title').textContent = p ? `Edit ${p.Full_Name}` : 'Register patient';
+    $$('[data-new]').forEach((el) => el.classList.toggle('hidden', !!p));
+    const f = $('#f-patient'); f.reset(); $('#f-error').classList.add('hidden');
+    if (p) {
+      const map = { phone: 'Phone', email: 'Email', address: 'Address', emergency_contact_name: 'Emergency_Contact_Name', emergency_contact_phone: 'Emergency_Contact_Phone' };
+      Object.entries(map).forEach(([k, col]) => { f.elements[k].value = p[col] || ''; });
     }
-    closePatientModal();
-    loadPatients();
-  } catch (e) { Toast.error(e.message); }
-}
+    Modal.open('m-patient');
+  }
+  $('#new-btn').onclick = () => openForm(null);
+  $('#body').addEventListener('click', async (e) => {
+    const b = e.target.closest('button[data-act]'); if (!b) return;
+    const id = Number(b.dataset.id);
+    try {
+      if (b.dataset.act === 'edit') openForm(await API.get('/patients/' + id));
+      if (b.dataset.act === 'pin') {
+        if (!await confirmDialog('Generate a new portal PIN for this patient? The old PIN stops working.', { confirmLabel: 'Reset PIN' })) return;
+        const r = await API.post(`/patients/${id}/reset-pin`); showPin(id, r.portal_pin);
+      }
+      if (b.dataset.act === 'del') {
+        if (!await confirmDialog('Remove this patient from the active list? Their medical and billing history is kept.', { confirmLabel: 'Remove', danger: true })) return;
+        await API.delete('/patients/' + id); Toast.success('Patient removed'); load();
+      }
+    } catch (ex) { Toast.error(ex.message); }
+  });
+  function showPin(id, pin) { $('#pin-id').textContent = id; $('#pin-val').textContent = pin; Modal.open('m-pin'); }
+  $('#f-patient').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const err = $('#f-error'); err.classList.add('hidden');
+    const v = formValues(e.target);
+    try {
+      await withBusy($('#save-btn'), async () => {
+        if (editId) { await API.put('/patients/' + editId, v); Toast.success('Patient updated'); }
+        else { const r = await API.post('/patients', v); Toast.success('Patient registered'); setTimeout(() => showPin(r.Patient_ID, r.portal_pin), 100); }
+        Modal.close('m-patient'); load();
+      });
+    } catch (ex) { err.textContent = ex.message; err.classList.remove('hidden'); }
+  });
 
-async function deletePatient(id) {
-  if (!confirm('Delete this patient? This cannot be undone.')) return;
-  try {
-    await API.delete(`/patients/${id}`);
-    Toast.success('Patient deleted');
-    loadPatients();
-  } catch (e) { Toast.error(e.message); }
-}
-
-loadPatients();
 </script>
 </body>
 </html>

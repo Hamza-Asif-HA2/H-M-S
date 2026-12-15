@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Medicines</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap">
+  <link rel="stylesheet" href="/main.css">
+</head>
+<body data-shell="staff" data-active="medicines">
+<main class="main" id="main">
+<div class="page-head"><div><h1>Medicines</h1><p>The catalogue doctors search when writing a prescription. Prices feed the pharmacy bill.</p></div><button class="btn" id="new-btn" hidden>Add medicine</button></div>
+
+<div class="card"><div class="toolbar"><input class="input search" id="q" type="search" placeholder="Search brand or generic name" aria-label="Search medicines"><select class="select" id="f-form" aria-label="Form"><option value="">All forms</option><option>Tablet</option><option>Capsule</option><option>Syrup</option><option>Injection</option><option>Drops</option><option>Cream</option><option>Inhaler</option><option>Other</option></select><span class="muted small" id="count"></span></div>
+<div class="table-wrap"><table class="data"><thead><tr><th>Medicine</th><th>Generic name</th><th>Form</th><th>Strength</th><th class="num">Price</th><th></th></tr></thead><tbody id="body"></tbody></table></div></div><div class="overlay" id="m-med"><form class="modal wide" id="f-m-med" novalidate>
+  <div class="modal-head"><h3 id="m-med-title">Add medicine</h3><button type="button" class="btn btn-ghost btn-sm" onclick="Modal.close('m-med')" aria-label="Close">×</button></div>
+  <div class="modal-body stack"><div id="m-med-error" class="form-error hidden" role="alert"></div><div class="form-grid">
+  <div class="field"><label for="m-name">Brand name</label><input class="input" id="m-name" name="name" maxlength="150"></div>
+  <div class="field"><label for="m-gen">Generic name</label><input class="input" id="m-gen" name="generic_name" maxlength="150"></div>
+  <div class="field"><label for="m-form">Form</label><select class="select" id="m-form" name="form"><option>Tablet</option><option>Capsule</option><option>Syrup</option><option>Injection</option><option>Drops</option><option>Cream</option><option>Inhaler</option><option>Other</option></select></div>
+  <div class="field"><label for="m-str">Strength</label><input class="input" id="m-str" name="strength" maxlength="50" placeholder="500 mg"></div>
+  <div class="field"><label for="m-price">Price per unit (PKR)</label><input class="input num" id="m-price" name="unit_price" type="number" min="0" step="any" value="0"></div>
+</div></div>
+  <div class="modal-foot"><button type="button" class="btn btn-secondary" onclick="Modal.close('m-med')">Cancel</button><button class="btn" id="save-med" type="submit">Save</button></div>
+</form></div>
+</main>
+<script src="/js/app.js"></script>
+<script src="/js/layout.js"></script>
+<script>
+
+  const me = window.currentUser; const isAdmin = me && ['Super Admin', 'Admin'].includes(me.role);
+  let rows = [], editId = null;
+  if (isAdmin) $('#new-btn').hidden = false;
+  if (me) load();
+  async function load() {
+    try { rows = await API.get('/medicines?all=1'); render(); } catch (e) { Toast.error(e.message); }
+  }
+  function render() {
+    const q = $('#q').value.trim().toLowerCase(), f = $('#f-form').value;
+    const list = rows.filter((r) => (!f || r.Form === f) && (!q || `${r.Name} ${r.Generic_Name}`.toLowerCase().includes(q)));
+    $('#count').textContent = `${list.length} medicines`;
+    setHTML('#body', list.length ? list.map((r) => html`<tr><td class="cell-main">${r.Name}</td><td>${r.Generic_Name || '—'}</td><td>${r.Form}</td><td>${r.Strength || '—'}</td><td class="num">${Fmt.currency(r.Unit_Price)}</td>
+      <td>${isAdmin ? html`<div class="actions"><button class="btn btn-sm btn-secondary" data-act="edit" data-id="${r.Medicine_ID}">Edit</button><button class="btn btn-sm btn-danger" data-act="del" data-id="${r.Medicine_ID}">Retire</button></div>` : ''}</td></tr>`) : html`<tr><td colspan="6">${emptyState('No medicines found')}</td></tr>`);
+  }
+  $('#q').addEventListener('input', render); $('#f-form').addEventListener('change', render);
+  function openForm(r) {
+    editId = r ? r.Medicine_ID : null; $('#m-med-title').textContent = r ? 'Edit medicine' : 'Add medicine';
+    const f = $('#f-m-med'); f.reset(); $('#m-med-error').classList.add('hidden');
+    if (r) { f.elements.name.value = r.Name; f.elements.generic_name.value = r.Generic_Name || ''; f.elements.form.value = r.Form; f.elements.strength.value = r.Strength || ''; f.elements.unit_price.value = r.Unit_Price; }
+    Modal.open('m-med');
+  }
+  $('#new-btn').onclick = () => openForm(null);
+  $('#body').addEventListener('click', async (e) => {
+    const b = e.target.closest('button[data-act]'); if (!b) return; const id = Number(b.dataset.id);
+    if (b.dataset.act === 'edit') openForm(rows.find((r) => r.Medicine_ID === id));
+    if (b.dataset.act === 'del' && await confirmDialog('Retire this medicine? Doctors can no longer choose it, and past prescriptions keep it.', { confirmLabel: 'Retire', danger: true })) { try { await API.delete('/medicines/' + id); Toast.success('Medicine retired'); load(); } catch (ex) { Toast.error(ex.message); } }
+  });
+  $('#f-m-med').addEventListener('submit', async (e) => {
+    e.preventDefault(); const err = $('#m-med-error'); err.classList.add('hidden'); const v = formValues(e.target); v.unit_price = Number(v.unit_price || 0);
+    try { await withBusy($('#save-med'), async () => { if (editId) await API.put('/medicines/' + editId, v); else await API.post('/medicines', v); Toast.success('Medicine saved'); Modal.close('m-med'); load(); }); }
+    catch (ex) { err.textContent = ex.message; err.classList.remove('hidden'); }
+  });
+
+</script>
+</body>
+</html>

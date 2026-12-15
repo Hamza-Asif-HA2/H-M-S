@@ -3,121 +3,167 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Billing — MediCore Admin</title>
-  <link rel="stylesheet" href="../main.css">
-  <style>
-    .bill-row { display:grid; grid-template-columns:100px 1fr 1fr 1fr 150px 80px; gap:12px; align-items:center; padding:12px; border-bottom:1px solid var(--border); }
-    .bill-row:hover { background:rgba(255,255,255,.02); }
-    .bill-row header { font-weight:600; background:rgba(255,255,255,.04); }
-    .bill-badge { padding:4px 8px; border-radius:4px; font-size:.75rem; font-weight:600; }
-  </style>
+  <title>Billing</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap">
+  <link rel="stylesheet" href="/main.css">
 </head>
-<body>
-<div class="admin-layout">
-  <aside class="sidebar" id="sidebar">
-    <div class="sidebar-header"><a href="../index.html" class="nav-logo"><div class="nav-logo-icon">🏥</div><span class="nav-logo-text">Medi<span>Core</span></span></a></div>
-    <nav class="sidebar-nav">
-      <div class="sidebar-section"><div class="sidebar-section-label">Main</div>
-        <a href="dashboard.html" class="sidebar-link"><span class="icon">📊</span> Dashboard</a>
-        <a href="patients.html"  class="sidebar-link"><span class="icon">🧑‍⚕️</span> Patients</a>
-        <a href="doctors.html"   class="sidebar-link"><span class="icon">👨‍⚕️</span> Doctors</a>
-        <a href="appointments.html" class="sidebar-link"><span class="icon">📅</span> Appointments</a>
-      </div>
-      <div class="sidebar-section"><div class="sidebar-section-label">Resources</div>
-        <a href="resources.html" class="sidebar-link"><span class="icon">🛏️</span> Beds & Rooms</a>
-        <a href="equipment.html" class="sidebar-link"><span class="icon">🔧</span> Equipment</a>
-        <a href="admissions.html" class="sidebar-link"><span class="icon">🏥</span> Admissions</a>
-      </div>
-      <div class="sidebar-section"><div class="sidebar-section-label">Finance</div>
-        <a href="billing.html" class="sidebar-link active"><span class="icon">💳</span> Billing</a>
-      </div>
-    </nav>
-    <div class="sidebar-footer">
-      <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;background:rgba(255,255,255,.04)">
-        <div style="width:34px;height:34px;border-radius:8px;background:var(--navy-light);display:flex;align-items:center;justify-content:center;font-size:14px">👤</div>
-        <div style="flex:1;overflow:hidden"><div style="font-size:.82rem;color:var(--white);font-weight:500" id="sb-user">Admin</div>
-        <div style="font-size:.72rem;color:var(--slate)">Super Admin</div></div>
-        <button onclick="Auth.clear(); window.location.href='login.html';" style="background:none;border:none;color:var(--slate);font-size:16px;cursor:pointer">⏻</button>
-      </div>
-    </div>
-  </aside>
+<body data-shell="staff" data-active="billing">
+<main class="main" id="main">
+<div class="page-head"><div><h1>Billing</h1><p>Bills by type, with line items and every payment recorded.</p></div>
+  <button class="btn" id="new-btn">New bill</button></div>
 
-  <main class="admin-main">
-    <div class="admin-topbar">
-      <div>
-        <div class="admin-page-title">Billing</div>
-        <div class="admin-page-subtitle">Manage patient bills and payments</div>
-      </div>
-      <select id="filter-status" class="form-control" onchange="loadBills()" style="width:150px"><option value="">All Bills</option><option value="Pending">Pending</option><option value="Partial">Partial</option><option value="Paid">Paid</option></select>
-    </div>
-
-    <div class="admin-content">
-      <div class="card">
-        <div class="card-header"><h4>Bills</h4></div>
-        <div class="table-container">
-          <div class="bill-row header">
-            <div>Bill ID</div><div>Patient</div><div>Amount</div><div>Paid</div><div>Status</div><div>Actions</div>
-          </div>
-          <div id="bills-list"></div>
-        </div>
-      </div>
-    </div>
-  </main>
+<div class="grid grid-4" id="tiles"></div>
+<div class="card" style="margin-top:16px">
+  <div class="toolbar">
+    <div class="chips" id="type-chips" role="group" aria-label="Billing type"></div>
+    <select class="select" id="status" aria-label="Payment status"><option value="">All statuses</option><option>Pending</option><option>Partial</option><option>Paid</option><option>Overdue</option><option>Waived</option></select>
+    <input class="input search" id="q" type="search" placeholder="Search patient or bill number" aria-label="Search bills">
+  </div>
+  <div class="table-wrap"><table class="data"><thead><tr><th>Bill</th><th>Type</th><th>Patient</th><th>Date</th><th class="num">Total</th><th class="num">Paid</th><th class="num">Balance</th><th>Status</th><th></th></tr></thead><tbody id="body"></tbody></table></div>
 </div>
 
-<script src="../js/app.js"></script>
+<div class="overlay" id="m-new"><form class="modal wide" id="f-new" novalidate>
+  <div class="modal-head"><h3>New bill</h3><button type="button" class="btn btn-ghost btn-sm" onclick="Modal.close('m-new')" aria-label="Close">×</button></div>
+  <div class="modal-body stack"><div id="n-error" class="form-error hidden" role="alert"></div>
+    <div class="form-grid">
+      <div class="field"><label for="n-patient">Patient</label><select class="select" id="n-patient" required></select></div>
+      <div class="field"><label for="n-type">Billing type</label><select class="select" id="n-type"><option>Consultation</option><option>Lab</option><option>Procedure</option><option>Emergency</option><option>Pharmacy</option><option>Admission</option></select></div>
+      <div class="field"><label for="n-discount">Discount (PKR)</label><input class="input num" id="n-discount" type="number" min="0" value="0"></div>
+      <div class="field"><label for="n-due">Due in (days)</label><input class="input num" id="n-due" type="number" min="0" value="7"></div>
+    </div>
+    <div class="stack" id="lines"></div>
+    <div class="row-between"><button type="button" class="btn btn-secondary btn-sm" id="add-line">Add line</button><strong class="num" id="n-total"></strong></div>
+    <div class="field"><label for="n-notes">Notes</label><input class="input" id="n-notes" maxlength="500"></div>
+  </div>
+  <div class="modal-foot"><button type="button" class="btn btn-secondary" onclick="Modal.close('m-new')">Cancel</button><button class="btn" id="n-save" type="submit">Create bill</button></div>
+</form></div>
+
+<div class="overlay drawer" id="m-bill"><div class="modal">
+  <div class="modal-head"><h3 id="b-title">Bill</h3><button type="button" class="btn btn-ghost btn-sm" onclick="Modal.close('m-bill')" aria-label="Close">×</button></div>
+  <div class="modal-body stack" id="b-body"></div>
+  <div class="modal-foot" id="b-foot"></div>
+</div></div>
+</main>
+<script src="/js/app.js"></script>
+<script src="/js/layout.js"></script>
 <script>
-Auth.requireAdmin();
-let bills = [];
 
-async function loadBills() {
-  try {
-    const status = document.getElementById('filter-status').value;
-    const query = status ? `/billing?status=${status}` : '/billing';
-    bills = await API.get(query);
-    renderBills(bills);
-  } catch (e) {
-    const msg = e.message || 'Failed to load bills';
-    Toast.error(msg);
-    if (/token|No token|Invalid token/i.test(msg)) { Auth.clear(); window.location.href = 'login.html'; }
+  const me = window.currentUser;
+  const TYPES = ['Consultation', 'Admission', 'Pharmacy', 'Lab', 'Procedure', 'Emergency'];
+  let bills = [], type = '', current = null;
+  if (me) { buildChips(); load(); loadPatients(); }
+  function buildChips() {
+    setHTML('#type-chips', ['All', ...TYPES].map((t) => html`<button type="button" class="chip ${(t === 'All' && !type) || t === type ? 'active' : ''}" data-t="${t === 'All' ? '' : t}">${t}</button>`));
   }
-}
+  $('#type-chips').addEventListener('click', (e) => { const b = e.target.closest('.chip'); if (!b) return; type = b.dataset.t; buildChips(); render(); });
+  $('#status').onchange = render; $('#q').addEventListener('input', render);
+  async function load() {
+    try {
+      const [list, sum] = await Promise.all([API.get('/billing'), API.get('/billing/summary')]);
+      bills = list;
+      const billed = sum.by_type.reduce((a, r) => a + r.Billed, 0), coll = sum.by_type.reduce((a, r) => a + r.Collected, 0), out = sum.by_type.reduce((a, r) => a + r.Outstanding, 0);
+      const overdue = bills.filter((b) => b.Payment_Status === 'Overdue' || (b.Payment_Status !== 'Paid' && b.Payment_Status !== 'Waived' && b.Due_Date && new Date(b.Due_Date) < new Date())).length;
+      setHTML('#tiles', html`
+        <div class="card stat"><span class="stat-label">Billed</span><span class="stat-value">${Fmt.currency(billed)}</span><span class="stat-sub">${bills.length} bills</span></div>
+        <div class="card stat info"><span class="stat-label">Collected</span><span class="stat-value">${Fmt.currency(coll)}</span><span class="stat-sub">${billed ? Math.round(coll / billed * 100) : 0}% of billed</span></div>
+        <div class="card stat warn"><span class="stat-label">Outstanding</span><span class="stat-value">${Fmt.currency(out)}</span><span class="stat-sub">Still to collect</span></div>
+        <div class="card stat bad"><span class="stat-label">Past due date</span><span class="stat-value">${overdue}</span><span class="stat-sub">Unpaid bills</span></div>`);
+      render();
+    } catch (e) { Toast.error(e.message); }
+  }
+  function render() {
+    const st = $('#status').value, q = $('#q').value.trim().toLowerCase();
+    const list = bills.filter((b) => (!type || b.Billing_Type === type) && (!st || b.Payment_Status === st) && (!q || `${b.Bill_ID} ${b.Patient_Name}`.toLowerCase().includes(q)));
+    setHTML('#body', list.length ? list.map((b) => html`<tr>
+      <td class="num">#${b.Bill_ID}</td><td>${Fmt.badge(b.Billing_Type)}</td>
+      <td><div class="cell-main">${b.Patient_Name}</div></td><td>${Fmt.date(b.Bill_Date)}</td>
+      <td class="num">${Fmt.currency(b.Total_Amount)}</td><td class="num">${Fmt.currency(b.Amount_Paid)}</td><td class="num">${Fmt.currency(b.Balance)}</td>
+      <td>${Fmt.badge(b.Payment_Status)}</td>
+      <td><div class="actions"><button class="btn btn-sm btn-secondary" data-id="${b.Bill_ID}">Open</button></div></td></tr>`) : html`<tr><td colspan="9">${emptyState('No bills match', 'Change the type or status filter.')}</td></tr>`);
+  }
+  $('#body').addEventListener('click', (e) => { const b = e.target.closest('button[data-id]'); if (b) openBill(Number(b.dataset.id)); });
 
-function renderBills(list) {
-  const container = document.getElementById('bills-list');
-  if (!list.length) { container.innerHTML = '<div style="padding:40px;text-align:center;color:var(--slate)">No bills found</div>'; return; }
-  
-  const statusColors = { 'Pending': 'bill-badge badge-red', 'Partial': 'bill-badge badge-amber', 'Paid': 'bill-badge badge-emerald' };
-  const user = Auth.getUser();
-  container.innerHTML = list.map(b => {
-    const remaining = (b.Total_Amount || 0) - (b.Amount_Paid || 0);
-    const showPay = user && user.role === 'Patient' && b.Payment_Status !== 'Paid';
-    return `
-      <div class="bill-row">
-        <div><strong>#${b.Bill_ID}</strong></div>
-        <div>${b.Patient_Name}</div>
-        <div>${Fmt.currency(b.Total_Amount)}</div>
-        <div>${Fmt.currency(b.Amount_Paid)}</div>
-        <div><span class="${statusColors[b.Payment_Status] || 'bill-badge badge-slate'}">${b.Payment_Status}</span></div>
-        <div>
-          ${showPay ? `<button class="btn btn-sm btn-primary" onclick="payBill(${b.Bill_ID}, ${remaining})">Pay</button>` : '—'}
-        </div>
-      </div>`;
-  }).join('');
-}
+  async function openBill(id) {
+    try {
+      const b = await API.get('/billing/' + id); current = b;
+      $('#b-title').textContent = `Bill #${b.Bill_ID}`;
+      const open = !['Paid', 'Waived'].includes(b.Payment_Status);
+      setHTML('#b-body', html`
+        <div class="row-between"><div class="row">${Fmt.badge(b.Billing_Type)} ${Fmt.badge(b.Payment_Status)}</div><span class="muted small">Due ${Fmt.date(b.Due_Date)}</span></div>
+        <dl class="kv"><dt>Patient</dt><dd>${b.Patient_Name} (ID ${b.Patient_ID})</dd><dt>Date</dt><dd>${Fmt.date(b.Bill_Date)}</dd>${b.Notes ? html`<dt>Notes</dt><dd>${b.Notes}</dd>` : ''}</dl>
+        <div class="card"><div class="table-wrap"><table class="data"><thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Price</th><th class="num">Amount</th></tr></thead><tbody>
+          ${b.items.length ? b.items.map((i) => html`<tr><td><div class="cell-main">${i.Description}</div><div class="cell-sub">${i.Category}</div></td><td class="num">${i.Quantity}</td><td class="num">${Fmt.currency(i.Unit_Price)}</td><td class="num">${Fmt.currency(i.Line_Total)}</td></tr>`) : html`<tr><td colspan="4" class="muted">No line items recorded.</td></tr>`}
+        </tbody></table></div></div>
+        <dl class="kv" style="grid-template-columns:1fr auto">
+          ${Number(b.Discount) ? html`<dt>Discount</dt><dd class="num">- ${Fmt.currency(b.Discount)}</dd>` : ''}
+          <dt>Total</dt><dd class="num">${Fmt.currency(b.Total_Amount)}</dd><dt>Paid</dt><dd class="num">${Fmt.currency(b.Amount_Paid)}</dd><dt><strong>Balance</strong></dt><dd class="num"><strong>${Fmt.currency(b.Balance)}</strong></dd></dl>
+        <div><h3 style="margin-bottom:8px">Payments</h3>${b.payments.length ? b.payments.map((p) => html`<div class="row-between small" style="padding:6px 0;border-top:1px solid var(--line)"><span>${Fmt.dateTime(p.Paid_At)} · ${p.Method}${p.Received_By ? ' · ' + p.Received_By : ''}</span><span class="num">${Fmt.currency(p.Amount)}</span></div>`) : html`<p class="muted small">No payments yet.</p>`}</div>
+        ${open ? html`<form id="pay-form" class="card card-pad stack"><h3>Record a payment</h3><div class="form-grid">
+          <div class="field"><label for="p-amt">Amount (PKR)</label><input class="input num" id="p-amt" type="number" min="1" step="any" max="${b.Balance}" value="${b.Balance}"></div>
+          <div class="field"><label for="p-method">Method</label><select class="select" id="p-method"><option>Cash</option><option>Card</option><option>Online</option><option>Insurance</option></select></div></div>
+          <div id="p-error" class="form-error hidden" role="alert"></div><button class="btn" id="p-btn" type="submit">Record payment</button></form>` : ''}`);
+      setHTML('#b-foot', html`<button class="btn btn-secondary" id="pdf-btn">${icon('download')} Download PDF</button>${open && b.Payment_Status === 'Pending' ? html`<button class="btn btn-ghost" id="waive-btn">Waive bill</button>` : ''}`);
+      Modal.open('m-bill');
+    } catch (ex) { Toast.error(ex.message); }
+  }
+  $('#b-foot').addEventListener('click', async (e) => {
+    if (e.target.closest('#pdf-btn')) API.openPdf(`/billing/${current.Bill_ID}/pdf`);
+    if (e.target.closest('#waive-btn')) {
+      if (!await confirmDialog('Waive this bill? The patient will owe nothing.', { confirmLabel: 'Waive', danger: true })) return;
+      try { await API.patch(`/billing/${current.Bill_ID}/status`, { status: 'Waived' }); Toast.success('Bill waived'); Modal.close('m-bill'); load(); } catch (ex) { Toast.error(ex.message); }
+    }
+  });
+  $('#b-body').addEventListener('submit', async (e) => {
+    if (e.target.id !== 'pay-form') return; e.preventDefault();
+    const err = $('#p-error'); err.classList.add('hidden');
+    try {
+      await withBusy($('#p-btn'), async () => {
+        await API.patch(`/billing/${current.Bill_ID}/pay`, { amount: Number($('#p-amt').value), payment_method: $('#p-method').value });
+        Toast.success('Payment recorded'); await load(); openBill(current.Bill_ID);
+      });
+    } catch (ex) { err.textContent = ex.message; err.classList.remove('hidden'); }
+  });
 
-async function payBill(billId, remaining) {
-  const amount = prompt(`Enter payment amount (Remaining: ${Fmt.currency(remaining)}):`, remaining);
-  if (!amount) return;
-  
-  try {
-    await API.patch(`/billing/${billId}/pay`, { amount: parseFloat(amount), payment_method: 'Cash' });
-    Toast.success('Payment recorded');
-    loadBills();
-  } catch (e) { Toast.error(e.message); }
-}
+  // ----- new bill -----
+  async function loadPatients() {
+    const list = await API.get('/patients').catch(() => []);
+    $('#n-patient').innerHTML = '<option value="">Select a patient</option>' + list.map((p) => html`<option value="${p.Patient_ID}">${p.Full_Name} (ID ${p.Patient_ID})</option>`).join('');
+  }
+  const CATS = ['Doctor', 'Lab', 'Procedure', 'Equipment', 'Room', 'Medicine', 'Other'];
+  const DEFAULT_CAT = { Consultation: 'Doctor', Lab: 'Lab', Procedure: 'Procedure', Emergency: 'Doctor', Pharmacy: 'Medicine', Admission: 'Room' };
+  function addLine() {
+    const div = document.createElement('div'); div.className = 'rx-line';
+    div.innerHTML = String(html`<div class="form-grid" style="grid-template-columns:1fr 1fr 90px 120px auto;align-items:end">
+      <div class="field"><label>Description</label><input class="input l-desc" maxlength="200"></div>
+      <div class="field"><label>Category</label><select class="select l-cat">${CATS.map((c) => html`<option ${c === DEFAULT_CAT[$('#n-type').value] ? raw('selected') : ''}>${c}</option>`)}</select></div>
+      <div class="field"><label>Qty</label><input class="input num l-qty" type="number" min="1" value="1"></div>
+      <div class="field"><label>Unit price</label><input class="input num l-price" type="number" min="0" step="any" value="0"></div>
+      <button type="button" class="btn btn-ghost btn-sm l-del" aria-label="Remove line">×</button></div>`);
+    $('#lines').appendChild(div);
+  }
+  function recalc() {
+    const sub = $$('.rx-line', $('#lines')).reduce((a, l) => a + Number($('.l-qty', l).value || 0) * Number($('.l-price', l).value || 0), 0);
+    $('#n-total').textContent = 'Total ' + Fmt.currency(Math.max(0, sub - Number($('#n-discount').value || 0)));
+  }
+  $('#add-line').onclick = () => { addLine(); recalc(); };
+  $('#lines').addEventListener('input', recalc); $('#n-discount').addEventListener('input', recalc);
+  $('#lines').addEventListener('click', (e) => { const d = e.target.closest('.l-del'); if (d) { d.closest('.rx-line').remove(); recalc(); } });
+  $('#new-btn').onclick = () => { $('#f-new').reset(); $('#lines').innerHTML = ''; $('#n-error').classList.add('hidden'); addLine(); recalc(); Modal.open('m-new'); };
+  $('#f-new').addEventListener('submit', async (e) => {
+    e.preventDefault(); const err = $('#n-error'); err.classList.add('hidden');
+    const items = $$('.rx-line', $('#lines')).map((l) => ({ description: $('.l-desc', l).value.trim(), category: $('.l-cat', l).value, quantity: Number($('.l-qty', l).value), unit_price: Number($('.l-price', l).value) })).filter((i) => i.description);
+    if (!$('#n-patient').value) { err.textContent = 'Choose a patient.'; err.classList.remove('hidden'); return; }
+    if (!items.length) { err.textContent = 'Add at least one line with a description.'; err.classList.remove('hidden'); return; }
+    try {
+      await withBusy($('#n-save'), async () => {
+        const r = await API.post('/billing', { patient_id: Number($('#n-patient').value), billing_type: $('#n-type').value, discount: Number($('#n-discount').value || 0), due_days: Number($('#n-due').value || 7), notes: $('#n-notes').value.trim() || null, items });
+        Toast.success(`Bill #${r.bill_id} created`); Modal.close('m-new'); load();
+      });
+    } catch (ex) { err.textContent = ex.message; err.classList.remove('hidden'); }
+  });
 
-loadBills();
 </script>
 </body>
 </html>

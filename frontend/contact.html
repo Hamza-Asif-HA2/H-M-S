@@ -1,339 +1,49 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Contact — MediCore HMS</title>
-  <link rel="stylesheet" href="./main.css">
-  <style>
-    .contact-hero {
-      padding: 140px 0 70px;
-      background:
-        radial-gradient(ellipse 45% 55% at 15% 20%, rgba(0, 200, 150, 0.12) 0%, transparent 65%),
-        linear-gradient(180deg, var(--navy-mid) 0%, var(--navy) 100%);
-      border-bottom: 1px solid var(--border);
-    }
-    .contact-hero-grid {
-      display: grid;
-      grid-template-columns: minmax(0, 1.1fr) minmax(320px, 0.9fr);
-      gap: 28px;
-      align-items: start;
-    }
-    .contact-kicker {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 8px 14px;
-      border-radius: 999px;
-      background: rgba(0, 200, 150, 0.1);
-      border: 1px solid rgba(0, 200, 150, 0.22);
-      color: var(--emerald);
-      font-size: 0.8rem;
-      font-weight: 600;
-      margin-bottom: 18px;
-    }
-    .contact-card {
-      background: var(--card-bg);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-lg);
-      padding: 28px;
-      box-shadow: var(--shadow-sm);
-    }
-    .contact-methods {
-      display: grid;
-      gap: 14px;
-      margin-top: 24px;
-    }
-    .contact-method {
-      display: flex;
-      gap: 14px;
-      align-items: flex-start;
-      padding: 16px 18px;
-      border-radius: var(--radius);
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px solid var(--border);
-    }
-    .contact-method .icon {
-      width: 38px;
-      height: 38px;
-      border-radius: 12px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: rgba(0, 200, 150, 0.12);
-      color: var(--emerald);
-      flex-shrink: 0;
-    }
-    .contact-method h3 {
-      font-size: 1rem;
-      margin-bottom: 4px;
-    }
-    .contact-method p {
-      font-size: 0.88rem;
-    }
-    .contact-form-wrap {
-      display: grid;
-      grid-template-columns: minmax(0, 1.05fr) minmax(280px, 0.95fr);
-      gap: 24px;
-      align-items: start;
-    }
-    .info-stack {
-      display: grid;
-      gap: 16px;
-    }
-    .info-panel {
-      padding: 22px;
-      background: var(--card-bg);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-    }
-    .info-panel h3 {
-      margin-bottom: 10px;
-      font-size: 1.05rem;
-    }
-    .info-list {
-      list-style: none;
-      display: grid;
-      gap: 10px;
-      margin-top: 14px;
-    }
-    .info-list li {
-      display: flex;
-      justify-content: space-between;
-      gap: 18px;
-      color: var(--slate);
-      font-size: 0.88rem;
-      padding-bottom: 10px;
-      border-bottom: 1px solid var(--border);
-    }
-    .info-list li:last-child { border-bottom: none; padding-bottom: 0; }
-    .contact-form-card {
-      padding: 30px;
-      background: var(--card-bg);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-lg);
-      box-shadow: var(--shadow-sm);
-    }
-    .contact-note {
-      margin-top: 16px;
-      padding: 14px 16px;
-      border-radius: 12px;
-      background: rgba(255, 179, 71, 0.08);
-      border: 1px solid rgba(255, 179, 71, 0.18);
-      color: var(--white-dim);
-      font-size: 0.88rem;
-    }
-    .contact-cta {
-      padding: 80px 0 100px;
-      background: linear-gradient(180deg, var(--navy) 0%, var(--navy-mid) 100%);
-      border-top: 1px solid var(--border);
-      text-align: center;
-    }
-    .contact-cta p {
-      max-width: 620px;
-      margin: 14px auto 30px;
-    }
-    @media (max-width: 900px) {
-      .contact-hero-grid,
-      .contact-form-wrap {
-        grid-template-columns: 1fr;
-      }
-    }
-  </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Contact MediCore</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap">
+  <link rel="stylesheet" href="/main.css">
 </head>
-<body>
-  <nav class="navbar">
-    <div class="container nav-inner">
-      <a href="index.html" class="nav-logo">
-        <div class="nav-logo-icon">🏥</div>
-        <span class="nav-logo-text">Medi<span>Core</span></span>
-      </a>
-      <ul class="nav-links">
-        <li><a href="index.html">Home</a></li>
-        <li><a href="about.html">About</a></li>
-        <li><a href="appointment.html">Appointment</a></li>
-        <li><a href="contact.html" class="active">Contact</a></li>
-      </ul>
-      <div class="nav-cta">
-        <a href="patient/patient-portal.html" class="btn btn-ghost btn-sm">Patient Portal</a>
-        <a href="admin/dashboard.html" class="btn btn-primary btn-sm">Admin Panel</a>
-      </div>
-      <button class="nav-hamburger" aria-label="Menu"><span></span><span></span><span></span></button>
-    </div>
-  </nav>
-
-  <section class="contact-hero">
-    <div class="container contact-hero-grid">
-      <div>
-        <span class="contact-kicker">Support &amp; hospital coordination</span>
-        <h1 data-animate>Contact the MediCore team.</h1>
-        <p data-animate style="max-width:58ch;margin-top:18px">Use this page for patient support, appointment help, system questions, or hospital administration requests. The layout is designed to feel like a real operational website, not a placeholder.</p>
-        <div class="contact-methods">
-          <div class="contact-method">
-            <div class="icon">📞</div>
-            <div>
-              <h3>Phone</h3>
-              <p>0300-0000000 for general support and appointment assistance.</p>
-            </div>
-          </div>
-          <div class="contact-method">
-            <div class="icon">✉️</div>
-            <div>
-              <h3>Email</h3>
-              <p>support@hospital.com for technical and patient portal help.</p>
-            </div>
-          </div>
-          <div class="contact-method">
-            <div class="icon">🕒</div>
-            <div>
-              <h3>Hours</h3>
-              <p>Emergency desk open 24/7. General support available during business hours.</p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="contact-card">
-        <span class="section-label">Quick help</span>
-        <h3>Need a fast answer?</h3>
-        <p style="margin-top:10px">The fastest way to reach the right workflow is to choose the relevant portal or use the contact form below.</p>
-        <div class="info-stack" style="margin-top:22px">
-          <div class="info-panel">
-            <h3>Emergency routing</h3>
-            <p>For urgent admissions and high-priority care, use the hospital reception or emergency intake process immediately.</p>
-          </div>
-          <div class="info-panel">
-            <h3>Self-service</h3>
-            <p>Patients can log in to the portal for appointments, billing, prescriptions, and admission updates.</p>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
+<body data-public data-active="contact">
+<main id="main">
   <section class="section">
-    <div class="container">
-      <div style="text-align:center;margin-bottom:48px">
-        <span class="section-label">Send a message</span>
-        <h2 class="section-title">Tell us what you need</h2>
-        <p class="section-desc" style="margin:0 auto">Use the form below for general inquiries, appointment coordination, patient portal help, or partnership questions.</p>
+    <div class="container grid grid-2" style="align-items:start">
+      <div class="stack">
+        <span class="eyebrow">Contact</span>
+        <h1>Talk to the front desk</h1>
+        <p class="muted">For emergencies call the line below. For appointments, use the booking page and pick a time that suits you.</p>
+        <dl class="kv" style="margin-top:8px">
+          <dt>Emergency</dt><dd class="num">0300 111 1001 (24 hours)</dd>
+          <dt>Front desk</dt><dd class="num">042 111 000 123</dd>
+          <dt>Email</dt><dd>frontdesk@medicore.example</dd>
+          <dt>Address</dt><dd>12 Canal Road, Lahore</dd>
+          <dt>Visiting hours</dt><dd>Daily, 16:00 to 19:00</dd>
+        </dl>
       </div>
-      <div class="contact-form-wrap">
-        <div class="contact-form-card">
-          <form id="contact-form" onsubmit="submitContact(event)">
-            <div class="form-row">
-              <div class="form-group">
-                <label class="form-label">Name</label>
-                <input id="c-name" class="form-control" placeholder="Your full name">
-              </div>
-              <div class="form-group">
-                <label class="form-label">Email</label>
-                <input id="c-email" class="form-control" type="email" placeholder="you@example.com">
-              </div>
-            </div>
-            <div class="form-group">
-              <label class="form-label">Subject</label>
-              <select id="c-subject" class="form-control">
-                <option>General inquiry</option>
-                <option>Appointment support</option>
-                <option>Patient portal help</option>
-                <option>Billing question</option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label class="form-label">Message</label>
-              <textarea id="c-msg" class="form-control" placeholder="Describe your request, issue, or question..."></textarea>
-            </div>
-            <button class="btn btn-primary btn-lg">Send Message</button>
-          </form>
-          <div class="contact-note">We reply to non-urgent messages as soon as possible. For emergencies, contact the hospital directly.</div>
-        </div>
-
-        <div class="info-stack">
-          <div class="info-panel">
-            <h3>Visit the hospital</h3>
-            <p>Address placeholder can be replaced with your real hospital location once you deploy the site.</p>
-            <ul class="info-list">
-              <li><span>Main Campus</span><strong>Central City</strong></li>
-              <li><span>Reception</span><strong>Ground Floor</strong></li>
-              <li><span>Emergency</span><strong>24/7 Entry</strong></li>
-            </ul>
-          </div>
-          <div class="info-panel">
-            <h3>Before you write</h3>
-            <ul class="info-list">
-              <li><span>Appointments</span><strong>Use the booking page</strong></li>
-              <li><span>Portal access</span><strong>Patient ID + PIN</strong></li>
-              <li><span>Admin issues</span><strong>Use admin login</strong></li>
-            </ul>
-          </div>
-        </div>
-      </div>
+      <form class="card card-pad stack" id="contact-form">
+        <h3>Send a message</h3>
+        <div class="field"><label for="c-name">Your name</label><input class="input" id="c-name" required maxlength="100"></div>
+        <div class="field"><label for="c-subject">Subject</label><input class="input" id="c-subject" required maxlength="120"></div>
+        <div class="field"><label for="c-msg">Message</label><textarea class="textarea" id="c-msg" required maxlength="1500"></textarea></div>
+        <p class="hint">This opens your email app with the message filled in.</p>
+        <button class="btn" type="submit">Prepare email</button>
+      </form>
     </div>
   </section>
-
-  <section class="contact-cta">
-    <div class="container">
-      <span class="section-label">Need to act now?</span>
-      <h2>Skip the wait and go straight to the right page.</h2>
-      <p>Book an appointment, log in to the patient portal, or open the admin dashboard depending on what you need.</p>
-      <div class="hero-actions" style="justify-content:center">
-        <a href="appointment.html" class="btn btn-primary btn-lg">Book Appointment</a>
-        <a href="patient/patient-portal.html" class="btn btn-outline btn-lg">Patient Portal</a>
-      </div>
-    </div>
-  </section>
-
-  <footer>
-    <div class="container">
-      <div class="footer-grid">
-        <div class="footer-brand">
-          <a href="index.html" class="nav-logo">
-            <div class="nav-logo-icon">🏥</div>
-            <span class="nav-logo-text">Medi<span>Core</span></span>
-          </a>
-          <p>Smart hospital management with dynamic resource allocation, patient portal access, and admin control.</p>
-        </div>
-        <div class="footer-links">
-          <h5>Explore</h5>
-          <ul>
-            <li><a href="index.html">Home</a></li>
-            <li><a href="about.html">About</a></li>
-            <li><a href="appointment.html">Appointment</a></li>
-          </ul>
-        </div>
-        <div class="footer-links">
-          <h5>Support</h5>
-          <ul>
-            <li><a href="contact.html">Contact</a></li>
-            <li><a href="patient/patient-portal.html">Patient Portal</a></li>
-            <li><a href="admin/login.html">Admin Login</a></li>
-          </ul>
-        </div>
-        <div class="footer-links">
-          <h5>Platform</h5>
-          <ul>
-            <li><a href="index.html">Overview</a></li>
-            <li><a href="about.html">Mission</a></li>
-            <li><a href="appointment.html">Booking</a></li>
-          </ul>
-        </div>
-      </div>
-      <div class="footer-bottom">
-        <span>© 2026 MediCore HMS</span>
-        <span>Support for patients, doctors, and administrators</span>
-      </div>
-    </div>
-  </footer>
-
-  <script src="js/app.js"></script>
-  <script>
-    function submitContact(e) {
-      e.preventDefault();
-      const form = document.getElementById('contact-form');
-      Toast.success('Message sent (mock)');
-      form.reset();
-    }
-  </script>
+</main>
+<script src="/js/app.js"></script>
+<script src="/js/layout.js"></script>
+<script>
+  $('#contact-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const body = `${$('#c-msg').value}\n\nFrom: ${$('#c-name').value}`;
+    location.href = `mailto:frontdesk@medicore.example?subject=${encodeURIComponent($('#c-subject').value)}&body=${encodeURIComponent(body)}`;
+  });
+</script>
 </body>
 </html>

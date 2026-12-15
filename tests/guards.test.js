@@ -79,3 +79,20 @@ test('database errors do not leak internals', async () => {
   assert.strictEqual(res.status, 500);
   assert.ok(!/Secret/.test(JSON.stringify(res.body)));
 });
+
+test('static pages are served and unknown API routes return JSON 404', async () => {
+  for (const page of ['/index.html', '/admin/login.html', '/doctor/doctor-login.html', '/patient/patient-portal.html', '/appointment-booking.html', '/js/app.js', '/main.css']) {
+    const res = await request(app).get(page);
+    assert.strictEqual(res.status, 200, page);
+  }
+  const res = await request(app).get('/api/nope');
+  assert.strictEqual(res.status, 404);
+  assert.deepStrictEqual(res.body, { error: 'Not found' });
+});
+
+test('security headers are set without forcing https on local development', async () => {
+  const res = await request(app).get('/index.html');
+  assert.ok(res.headers['content-security-policy']);
+  assert.ok(!/upgrade-insecure-requests/.test(res.headers['content-security-policy']));
+  assert.strictEqual(res.headers['x-content-type-options'], 'nosniff');
+});

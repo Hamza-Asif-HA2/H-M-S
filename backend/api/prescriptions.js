@@ -44,7 +44,9 @@ medicinesRouter.get('/', authMiddleware, staffOrDoctor, async (req, res) => {
   const q = String(req.query.q || '').trim();
   try {
     const params = {};
-    let sqlText = `SELECT TOP 25 Medicine_ID, Name, Generic_Name, Form, Strength, Unit_Price, Is_Active
+    // The catalogue page asks for everything (all=1); autocomplete gets the 25 best matches
+    const top = req.query.all === '1' ? '' : 'TOP 25';
+    let sqlText = `SELECT ${top} Medicine_ID, Name, Generic_Name, Form, Strength, Unit_Price, Is_Active
                    FROM Medicines WHERE Is_Active = 1`;
     if (q) {
       sqlText += ` AND (Name LIKE @q OR Generic_Name LIKE @q)`;

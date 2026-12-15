@@ -3,356 +3,81 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Dashboard — MediCore Admin</title>
-  <link rel="stylesheet" href="../main.css">
-  <style>
-    .dept-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:16px; }
-    .equip-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:14px; }
-    .equip-type-card {
-      background:var(--card-bg); border:1px solid var(--border); border-radius:var(--radius); padding:18px;
-    }
-    .equip-type-name { font-weight:600; color:var(--white); margin-bottom:10px; font-size:.9rem; }
-    .equip-bars { display:flex; flex-direction:column; gap:6px; }
-    .equip-bar-row { display:flex; align-items:center; gap:8px; font-size:.75rem; }
-    .equip-bar-label { width:76px; color:var(--slate); flex-shrink:0; }
-    .equip-bar-wrap { flex:1; }
-    .equip-bar-val { width:36px; text-align:right; color:var(--white-dim); font-weight:500; }
-    .activity-feed { display:flex; flex-direction:column; gap:0; }
-    .activity-item {
-      display:flex; align-items:flex-start; gap:14px;
-      padding:14px 0; border-bottom:1px solid var(--border);
-    }
-    .activity-item:last-child { border-bottom:none; }
-    .activity-dot {
-      width:36px; height:36px; border-radius:10px; flex-shrink:0;
-      display:flex; align-items:center; justify-content:center; font-size:16px;
-    }
-    .activity-dot.green { background:rgba(0,200,150,.12); }
-    .activity-dot.red   { background:rgba(255,76,106,.12); }
-    .activity-dot.amber { background:rgba(255,179,71,.12); }
-    .activity-dot.blue  { background:rgba(74,144,226,.12); }
-    .activity-title  { font-size:.88rem; color:var(--white); font-weight:500; }
-    .activity-sub    { font-size:.75rem; color:var(--slate); margin-top:2px; }
-    .activity-time   { font-size:.72rem; color:var(--slate); margin-left:auto; white-space:nowrap; padding-top:2px; }
-    .quick-actions { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; }
-    .quick-btn {
-      background:var(--card-bg); border:1px solid var(--border); border-radius:var(--radius);
-      padding:20px 16px; text-align:center; transition:var(--transition); text-decoration:none; display:block;
-    }
-    .quick-btn:hover { border-color:rgba(0,200,150,.3); transform:translateY(-3px); }
-    .quick-btn .qb-icon { font-size:28px; margin-bottom:10px; display:block; }
-    .quick-btn .qb-label { font-size:.82rem; color:var(--white-dim); font-weight:500; }
-    @media(max-width:900px){ .quick-actions{ grid-template-columns:repeat(2,1fr); } }
-    @media(max-width:500px){ .quick-actions{ grid-template-columns:1fr 1fr; } }
-  </style>
+  <title>Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap">
+  <link rel="stylesheet" href="/main.css">
 </head>
-<body>
-<div class="admin-layout">
+<body data-shell="staff" data-active="dashboard">
+<main class="main" id="main">
+<div class="page-head"><div><h1>Dashboard</h1><p id="today"></p></div>
+  <div class="row"><a class="btn btn-secondary" href="/admin/appointments.html">Appointments</a><a class="btn" href="/admin/admissions.html">Admit a patient</a></div></div>
 
-  <!-- SIDEBAR -->
-  <aside class="sidebar" id="sidebar">
-    <div class="sidebar-header">
-      <a href="../index.html" class="nav-logo">
-        <div class="nav-logo-icon">🏥</div>
-        <span class="nav-logo-text">Medi<span>Core</span></span>
-      </a>
-    </div>
-    <nav class="sidebar-nav">
-      <div class="sidebar-section">
-        <div class="sidebar-section-label">Main</div>
-        <a href="dashboard.html" class="sidebar-link active"><span class="icon">📊</span> Dashboard</a>
-        <a href="patients.html"  class="sidebar-link"><span class="icon">🧑‍⚕️</span> Patients</a>
-        <a href="doctors.html"   class="sidebar-link"><span class="icon">👨‍⚕️</span> Doctors</a>
-        <a href="appointments.html" class="sidebar-link"><span class="icon">📅</span> Appointments</a>
-      </div>
-      <div class="sidebar-section">
-        <div class="sidebar-section-label">Resources</div>
-        <a href="resources.html" class="sidebar-link"><span class="icon">🛏️</span> Beds & Rooms</a>
-        <a href="equipment.html" class="sidebar-link"><span class="icon">🔧</span> Equipment</a>
-        <a href="admissions.html" class="sidebar-link"><span class="icon">🏥</span> Admissions</a>
-      </div>
-      <div class="sidebar-section">
-        <div class="sidebar-section-label">Finance</div>
-        <a href="billing.html"   class="sidebar-link"><span class="icon">💳</span> Billing</a>
-      </div>
-    </nav>
-    <div class="sidebar-footer">
-      <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;background:rgba(255,255,255,.04)">
-        <div style="width:34px;height:34px;border-radius:8px;background:var(--navy-light);display:flex;align-items:center;justify-content:center;font-size:14px">👤</div>
-        <div style="flex:1;overflow:hidden">
-          <div style="font-size:.82rem;color:var(--white);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" id="sb-username">Admin</div>
-          <div style="font-size:.72rem;color:var(--slate)" id="sb-role">Super Admin</div>
-        </div>
-        <button onclick="doLogout()" title="Logout" style="background:none;border:none;color:var(--slate);font-size:16px;cursor:pointer">⏻</button>
-      </div>
-    </div>
-  </aside>
-
-  <main class="admin-main">
-    <!-- TOPBAR -->
-    <div class="admin-topbar">
-      <div>
-        <div class="admin-page-title">Dashboard</div>
-        <div class="admin-page-subtitle" id="topbar-date">Loading...</div>
-      </div>
-      <div style="display:flex;align-items:center;gap:12px">
-        <button class="btn btn-ghost btn-sm" onclick="loadAll()">↻ Refresh</button>
-        <a href="admissions.html" class="btn btn-primary btn-sm">+ Admit Patient</a>
-        <button class="btn btn-ghost btn-sm" style="display:none" id="sidebar-toggle" onclick="document.getElementById('sidebar').classList.toggle('open')">☰</button>
-      </div>
-    </div>
-
-    <div class="admin-content">
-
-      <!-- STAT CARDS -->
-      <div class="grid-4" style="margin-bottom:28px">
-        <div class="stat-card">
-          <div class="stat-icon green">🏥</div>
-          <div class="stat-number" id="stat-admissions">—</div>
-          <div class="stat-label">Active Admissions</div>
-        </div>
-        <div class="stat-card amber">
-          <div class="stat-icon amber">📅</div>
-          <div class="stat-number" id="stat-appts">—</div>
-          <div class="stat-label">Today's Appointments</div>
-        </div>
-        <div class="stat-card blue">
-          <div class="stat-icon blue">🛏️</div>
-          <div class="stat-number" id="stat-beds-avail">—</div>
-          <div class="stat-label">Beds Available</div>
-        </div>
-        <div class="stat-card red">
-          <div class="stat-icon red">🔧</div>
-          <div class="stat-number" id="stat-equip-inuse">—</div>
-          <div class="stat-label">Equipment In Use</div>
-        </div>
-      </div>
-
-      <!-- QUICK ACTIONS -->
-      <div style="margin-bottom:28px">
-        <h4 style="margin-bottom:14px;color:var(--slate);font-size:.78rem;text-transform:uppercase;letter-spacing:.1em">Quick Actions</h4>
-        <div class="quick-actions">
-          <a href="admissions.html?action=new" class="quick-btn"><span class="qb-icon">🛏️</span><span class="qb-label">Admit Patient</span></a>
-          <a href="appointments.html?action=new" class="quick-btn"><span class="qb-icon">📅</span><span class="qb-label">New Appointment</span></a>
-          <a href="billing.html?action=new" class="quick-btn"><span class="qb-icon">💳</span><span class="qb-label">Generate Bill</span></a>
-          <a href="admissions.html?action=discharge" class="quick-btn"><span class="qb-icon">✅</span><span class="qb-label">Discharge Patient</span></a>
-        </div>
-      </div>
-
-      <!-- OCCUPANCY + ACTIVITY ROW -->
-      <div class="grid-2" style="margin-bottom:28px;align-items:start">
-        <!-- Dept Occupancy -->
-        <div class="card">
-          <div class="card-header">
-            <h4>🏢 Department Occupancy</h4>
-            <span class="badge badge-green badge-dot">Live</span>
-          </div>
-          <div class="dept-grid" id="dept-occupancy">
-            <p style="color:var(--slate)">Loading...</p>
-          </div>
-        </div>
-
-        <!-- Activity Feed -->
-        <div class="card">
-          <div class="card-header">
-            <h4>⚡ Recent Activity</h4>
-            <button class="btn btn-ghost btn-sm" onclick="loadActivity()">Refresh</button>
-          </div>
-          <div class="activity-feed" id="activity-feed">
-            <p style="color:var(--slate)">Loading...</p>
-          </div>
-        </div>
-      </div>
-
-      <!-- EQUIPMENT SUMMARY -->
-      <div class="card" style="margin-bottom:28px">
-        <div class="card-header">
-          <h4>🔧 Equipment Status by Type</h4>
-          <a href="equipment.html" class="btn btn-ghost btn-sm">View All →</a>
-        </div>
-        <div class="equip-grid" id="equip-summary">
-          <p style="color:var(--slate)">Loading...</p>
-        </div>
-      </div>
-
-      <!-- TODAY'S APPOINTMENTS TABLE -->
-      <div class="card">
-        <div class="card-header">
-          <h4>📅 Today's Appointments</h4>
-          <a href="appointments.html" class="btn btn-ghost btn-sm">View All →</a>
-        </div>
-        <div class="table-container">
-          <table id="appt-table">
-            <thead>
-              <tr>
-                <th>Patient</th>
-                <th>Doctor</th>
-                <th>Time</th>
-                <th>Type</th>
-                <th>Status</th>
-                <th>Action</th>
-              </tr>
-            </thead>
-            <tbody id="appt-tbody">
-              <tr><td colspan="6" style="text-align:center;color:var(--slate)">Loading...</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-    </div><!-- /admin-content -->
-  </main>
+<div class="grid grid-4" id="stats">
+  <div class="card stat"><span class="stat-label">Patients in hospital</span><span class="stat-value" id="s-adm">—</span><span class="stat-sub">Active admissions</span></div>
+  <div class="card stat info"><span class="stat-label">Appointments today</span><span class="stat-value" id="s-appt">—</span><span class="stat-sub" id="s-appt-sub">Scheduled</span></div>
+  <div class="card stat warn"><span class="stat-label">Bed occupancy</span><span class="stat-value" id="s-occ">—</span><span class="stat-sub" id="s-occ-sub"></span></div>
+  <div class="card stat bad"><span class="stat-label">Outstanding bills</span><span class="stat-value" id="s-due">—</span><span class="stat-sub" id="s-due-sub"></span></div>
 </div>
-
-<script src="../js/app.js"></script>
+<div class="grid grid-main" style="margin-top:16px">
+  <div class="stack">
+    <section class="card"><div class="card-head"><h3>Today's appointments</h3><a href="/admin/appointments.html" class="small">View all</a></div>
+      <div class="table-wrap"><table class="data"><thead><tr><th>Time</th><th>Patient</th><th>Doctor</th><th>Status</th><th></th></tr></thead><tbody id="appt-body"></tbody></table></div></section>
+    <section class="card"><div class="card-head"><h3>Current admissions</h3><a href="/admin/admissions.html" class="small">Manage</a></div>
+      <div class="table-wrap"><table class="data"><thead><tr><th>Patient</th><th>Department</th><th>Room and bed</th><th>Doctor</th><th>Since</th></tr></thead><tbody id="adm-body"></tbody></table></div></section>
+  </div>
+  <div class="stack">
+    <section class="card"><div class="card-head"><h3>Beds by department</h3></div><div class="card-pad" id="occ"></div></section>
+    <section class="card"><div class="card-head"><h3>Billed by type</h3><a href="/admin/billing.html" class="small">Billing</a></div><div class="card-pad" id="by-type"></div></section>
+    <section class="card"><div class="card-head"><h3>Equipment</h3></div><div class="card-pad" id="equip"></div></section>
+  </div>
+</div>
+</main>
+<script src="/js/app.js"></script>
+<script src="/js/layout.js"></script>
 <script>
-Auth.requireAdmin();
 
-// Set user info in sidebar
-const user = Auth.getUser();
-if (user) {
-  document.getElementById('sb-username').textContent = user.name || user.username;
-  document.getElementById('sb-role').textContent = user.role;
-}
-
-// Date
-document.getElementById('topbar-date').textContent = new Date().toLocaleDateString('en-PK',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
-
-function doLogout() { Auth.clear(); window.location.href = 'login.html'; }
-
-async function loadAll() {
-  await Promise.all([loadDashboard(), loadTodayAppointments(), loadActivity()]);
-}
-
-async function loadDashboard() {
-  try {
-    const data = await API.get('/resources/dashboard');
-    // Stat cards
-    document.getElementById('stat-admissions').textContent = data.active_admissions ?? '—';
-    document.getElementById('stat-appts').textContent = data.todays_appointments ?? '—';
-
-    // Bed available count from dept data
-    let totalAvail = 0, totalInUse = 0;
-    data.department_occupancy?.forEach(d => { totalAvail += d.Available_Beds; });
-    document.getElementById('stat-beds-avail').textContent = totalAvail;
-
-    // Equipment in use
-    data.equipment_summary?.forEach(e => { totalInUse += e.In_Use; });
-    document.getElementById('stat-equip-inuse').textContent = totalInUse;
-
-    // Department occupancy rings
-    const deptEl = document.getElementById('dept-occupancy');
-    deptEl.innerHTML = '';
-    (data.department_occupancy || []).forEach(d => {
-      const pct = d.Occupancy_Rate ?? 0;
-      const color = pct > 85 ? 'var(--red)' : pct > 60 ? 'var(--amber)' : 'var(--emerald)';
-      const r = 36, circ = 2*Math.PI*r;
-      const fill = circ - (pct/100)*circ;
-      deptEl.innerHTML += `
-        <div class="dept-occupancy-card">
-          <div class="occupancy-ring" style="width:80px;height:80px;position:relative;flex-shrink:0">
-            <svg viewBox="0 0 90 90" width="80" height="80" style="transform:rotate(-90deg)">
-              <circle fill="none" stroke="rgba(255,255,255,.08)" stroke-width="8" cx="45" cy="45" r="${r}"/>
-              <circle fill="none" stroke="${color}" stroke-width="8" stroke-linecap="round"
-                cx="45" cy="45" r="${r}" stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${fill.toFixed(1)}"/>
-            </svg>
-            <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center">
-              <span style="font-family:var(--font-display);font-size:.95rem;font-weight:700;color:var(--white)">${Math.round(pct)}%</span>
-              <span style="font-size:.58rem;color:var(--slate)">${d.Occupied_Beds}/${d.Total_Beds}</span>
-            </div>
-          </div>
-          <div class="dept-info">
-            <div class="dept-name">${d.Department}</div>
-            <div class="dept-beds">${d.Occupied_Beds} occupied · ${d.Available_Beds} free</div>
-            <div class="progress"><div class="progress-bar ${pct>85?'red':pct>60?'amber':''}" style="width:${pct}%"></div></div>
-          </div>
-        </div>`;
-    });
-    if (!data.department_occupancy?.length) deptEl.innerHTML = '<p style="color:var(--slate)">No data</p>';
-
-    // Equipment summary
-    const equEl = document.getElementById('equip-summary');
-    equEl.innerHTML = '';
-    (data.equipment_summary || []).forEach(e => {
-      const total = e.Total || 1;
-      equEl.innerHTML += `
-        <div class="equip-type-card">
-          <div class="equip-type-name">${e.Equipment_Type}</div>
-          <div class="equip-bars">
-            ${[['Available', e.Available, 'var(--emerald)'], ['In Use', e.In_Use, 'var(--amber)'], ['Maintenance', e.Maintenance, 'var(--slate)']].map(([l,v,c]) => `
-              <div class="equip-bar-row">
-                <span class="equip-bar-label">${l}</span>
-                <div class="equip-bar-wrap"><div class="progress"><div class="progress-bar" style="width:${Math.round((v/total)*100)}%;background:${c}"></div></div></div>
-                <span class="equip-bar-val">${v}</span>
-              </div>`).join('')}
-          </div>
-        </div>`;
-    });
-    if (!data.equipment_summary?.length) equEl.innerHTML = '<p style="color:var(--slate)">No equipment data</p>';
-
-  } catch (err) { Toast.error('Dashboard load failed: ' + err.message); }
-}
-
-async function loadTodayAppointments() {
-  try {
-    const today = new Date().toISOString().split('T')[0];
-    const appts = await API.get(`/appointments?date=${today}`);
-    const tbody = document.getElementById('appt-tbody');
-    if (!appts.length) {
-      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--slate);padding:28px">No appointments today</td></tr>';
-      return;
+  const me = window.currentUser;
+  if (me) load();
+  $('#today').textContent = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  async function load() {
+    const [dash, adm, appts, sum] = await Promise.allSettled([
+      API.get('/resources/dashboard'), API.get('/resources/admissions/current'),
+      API.get('/appointments?date=' + Fmt.today()), API.get('/billing/summary'),
+    ]);
+    if (dash.status === 'fulfilled') {
+      const d = dash.value;
+      $('#s-adm').textContent = d.active_admissions ?? 0;
+      $('#s-appt').textContent = d.todays_appointments ?? 0;
+      const tot = d.department_occupancy.reduce((a, x) => a + x.Total_Beds, 0), occ = d.department_occupancy.reduce((a, x) => a + x.Occupied_Beds, 0);
+      $('#s-occ').textContent = tot ? Math.round(occ / tot * 100) + '%' : '—';
+      $('#s-occ-sub').textContent = `${occ} of ${tot} beds in use`;
+      setHTML('#occ', d.department_occupancy.length ? d.department_occupancy.map((x) => {
+        const pct = Math.round(Number(x.Occupancy_Rate || 0));
+        return html`<div class="bar-row" style="grid-template-columns:1fr 50px"><div><div class="row-between small"><span>${x.Department}</span><span class="muted num">${x.Occupied_Beds}/${x.Total_Beds}</span></div><div class="meter ${pct > 85 ? 'bad' : pct > 60 ? 'warn' : ''}" style="margin-top:6px"><span style="width:${pct}%"></span></div></div><span class="num right">${pct}%</span></div>`;
+      }) : emptyState('No beds set up yet'));
+      setHTML('#equip', d.equipment_summary.length ? d.equipment_summary.map((e) => html`<div class="row-between small" style="padding:6px 0"><span>${e.Equipment_Type}</span><span class="muted num">${e.In_Use} in use · ${e.Available} free · ${e.Total} total</span></div>`) : emptyState('No equipment yet'));
+    } else Toast.error(dash.reason.message);
+    if (adm.status === 'fulfilled') setHTML('#adm-body', adm.value.length ? adm.value.slice(0, 6).map((a) => html`<tr><td><div class="cell-main">${a.Patient_Name}</div><div class="cell-sub">${a.Diagnosis || ''}</div></td><td>${a.Department}</td><td>${a.Room_Number} · ${a.Bed_Number}</td><td>${a.Doctor_Name}</td><td>${Fmt.date(a.Admission_Date)}</td></tr>`) : html`<tr><td colspan="5">${emptyState('No patients admitted right now')}</td></tr>`);
+    if (appts.status === 'fulfilled') {
+      const list = appts.value;
+      const open = list.filter((a) => a.Status === 'Scheduled' || a.Status === 'Confirmed').length;
+      $('#s-appt-sub').textContent = `${list.length} booked, ${open} still to come`;
+      setHTML('#appt-body', list.length ? list.map((a) => html`<tr><td class="num">${Fmt.time(a.Start_Time)}</td><td>${a.Patient_Name}</td><td>${a.Doctor_Name}</td><td>${Fmt.badge(a.Status)}</td><td class="right">${a.Status === 'Scheduled' ? html`<button class="btn btn-sm btn-secondary" data-id="${a.Appointment_ID}" data-st="Confirmed">Confirm</button>` : ''}</td></tr>`) : html`<tr><td colspan="5">${emptyState('Nothing booked for today')}</td></tr>`);
     }
-    tbody.innerHTML = appts.map(a => `
-      <tr>
-        <td><strong style="color:var(--white)">${a.Patient_Name}</strong><br><span style="font-size:.75rem;color:var(--slate)">#${a.Patient_ID}</span></td>
-        <td>${a.Doctor_Name}<br><span style="font-size:.75rem;color:var(--slate)">${a.Specialization}</span></td>
-        <td>${Fmt.time(a.Start_Time)}</td>
-        <td><span class="badge badge-blue">${a.Type}</span></td>
-        <td>${Fmt.status(a.Status)}</td>
-        <td>
-          ${a.Status === 'Scheduled' ? `
-            <button class="btn btn-sm btn-primary" onclick="markAppt(${a.Appointment_ID},'Completed')">✓ Done</button>
-            <button class="btn btn-sm btn-ghost" onclick="markAppt(${a.Appointment_ID},'Cancelled')" style="margin-left:4px">✗</button>
-          ` : '—'}
-        </td>
-      </tr>`).join('');
-  } catch(err) { console.error(err); }
-}
+    if (sum.status === 'fulfilled') {
+      const rows = sum.value.by_type; const max = Math.max(1, ...rows.map((r) => r.Billed));
+      const due = rows.reduce((a, r) => a + r.Outstanding, 0), bills = rows.reduce((a, r) => a + r.Bills, 0);
+      $('#s-due').textContent = Fmt.currency(due); $('#s-due-sub').textContent = `${bills} bills in total`;
+      setHTML('#by-type', rows.map((r) => html`<div class="bar-row"><span>${r.Billing_Type}</span><div class="meter"><span style="width:${r.Billed / max * 100}%"></span></div><span class="num right">${Fmt.currency(r.Billed)}</span></div>`));
+    } else { $('#s-due').textContent = '—'; setHTML('#by-type', emptyState('Billing summary unavailable')); }
+  }
+  $('#appt-body').addEventListener('click', async (e) => {
+    const b = e.target.closest('button[data-id]'); if (!b) return;
+    try { await API.patch(`/appointments/${b.dataset.id}/status`, { status: b.dataset.st }); Toast.success('Appointment confirmed'); load(); } catch (ex) { Toast.error(ex.message); }
+  });
 
-async function loadActivity() {
-  try {
-    const admissions = await API.get('/resources/admissions/current');
-    const feed = document.getElementById('activity-feed');
-    if (!admissions.length) {
-      feed.innerHTML = '<p style="color:var(--slate);font-size:.85rem">No active admissions</p>';
-      return;
-    }
-    feed.innerHTML = admissions.slice(0,8).map(a => `
-      <div class="activity-item">
-        <div class="activity-dot ${a.Room_Type==='ICU'?'red':a.Admission_Type==='Emergency'?'amber':'green'}">
-          ${a.Room_Type==='ICU'?'🔴':a.Admission_Type==='Emergency'?'⚡':'🟢'}
-        </div>
-        <div style="flex:1">
-          <div class="activity-title">${a.Patient_Name} <span style="color:var(--slate);font-size:.78rem">#${a.Patient_ID}</span></div>
-          <div class="activity-sub">${a.Department} · Room ${a.Room_Number} · Bed ${a.Bed_Number}</div>
-          <div class="activity-sub" style="margin-top:2px">Dr. ${a.Doctor_Name} · ${a.Diagnosis||'Admitted'}</div>
-        </div>
-        <div class="activity-time">${Fmt.date(a.Admission_Date)}</div>
-      </div>`).join('');
-  } catch(err) { console.error(err); }
-}
-
-async function markAppt(id, status) {
-  try {
-    await API.patch(`/appointments/${id}/status`, { status });
-    Toast.success(`Appointment marked as ${status}`);
-    loadTodayAppointments();
-  } catch(err) { Toast.error(err.message); }
-}
-
-loadAll();
-// Auto-refresh every 60 seconds
-setInterval(loadAll, 60000);
 </script>
 </body>
 </html>
