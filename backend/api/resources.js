@@ -1,11 +1,44 @@
-// api/resources.js
+// api/resources.js — rooms, beds, equipment, departments and occupancy dashboard
 const express = require('express');
-const { query, getPool, sql } = require('../db');
-const { authMiddleware } = require('../middleware/auth');
+const { query, getPool, sql, withTransaction } = require('../db');
+const { authMiddleware, staffOnly, staffOrDoctor, adminOnly } = require('../middleware/auth');
+const { handleError, numericParams, validate, z } = require('../utils/http');
 const router = express.Router();
 
+numericParams(router, 'id', 'admissionId');
+
+const roomSchema = z.object({
+  room_number: z.string().trim().min(1).max(20),
+  room_type: z.string().trim().min(1).max(50),
+  department_id: z.coerce.number().int().positive().optional(),
+  floor: z.coerce.number().int().min(0).max(50).optional().nullable(),
+  total_beds: z.coerce.number().int().min(1).max(50),
+  daily_rate: z.coerce.number().min(0).max(1000000).optional().nullable(),
+  is_operational: z.coerce.number().int().min(0).max(1).optional(),
+});
+const bedSchema = z.object({
+  bed_number: z.string().trim().min(1).max(20),
+  bed_type: z.string().trim().min(1).max(50),
+  room_id: z.coerce.number().int().positive().optional(),
+  status: z.string().trim().max(20).optional(),
+});
+const equipmentSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+  equipment_type: z.string().trim().min(1).max(100),
+  serial_number: z.string().trim().max(100).optional().nullable().or(z.literal('')),
+  department_id: z.coerce.number().int().positive().optional().nullable(),
+  purchase_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable().or(z.literal('')),
+  status: z.enum(['Available','In-Use','Maintenance','Retired']).optional(),
+  notes: z.string().trim().max(500).optional().nullable().or(z.literal('')),
+});
+const assignSchema = z.object({
+  admission_id: z.coerce.number().int().positive(),
+  equipment_ids: z.array(z.coerce.number().int().positive()).min(1),
+  notes: z.string().trim().max(500).optional().nullable(),
+});
+
 // GET occupancy dashboard
-router.get('/dashboard', authMiddleware, async (req, res) => {
+router.get('/dashboard', authMiddleware, staffOrDoctor, async (req, res) => {
   try {
     const pool = await getPool();
     const request = pool.request();
@@ -16,11 +49,11 @@ router.get('/dashboard', authMiddleware, async (req, res) => {
       todays_appointments: result.recordsets[2]?.[0]?.Todays_Appointments,
       active_admissions: result.recordsets[3]?.[0]?.Active_Admissions,
     });
-  } catch (err) { res.status(500).json({ error: err.message }); }
+  } catch (err) { handleError(res, err); }
 });
 
 // GET available beds
-router.get('/beds/available', async (req, res) => {
+router.get('/beds/available', authMiddleware, staffOrDoctor, async (req, res) => {
   const { department_id, room_type } = req.query;
   try {
     let q = `SELECT * FROM vw_AvailableBeds WHERE 1=1`;
@@ -28,11 +61,11 @@ router.get('/beds/available', async (req, res) => {
     if (room_type) { q += ' AND Room_Type = @rt'; params.rt = room_type; }
     const result = await query(q, params);
     res.json(result.recordset);
-  } catch (err) { res.status(500).json({ error: err.message }); }
+  } catch (err) { handleError(res, err); }
 });
 
 // GET all rooms with occupancy
-router.get('/rooms', async (req, res) => {
+router.get('/rooms', authMiddleware, staffOrDoctor, async (req, res) => {
   try {
     const result = await query(`
       SELECT r.Room_ID, r.Room_Number, r.Room_Type, r.Total_Beds, r.Occupied_Beds,
@@ -42,11 +75,11 @@ router.get('/rooms', async (req, res) => {
       ORDER BY d.Name, r.Room_Number
     `);
     res.json(result.recordset);
-  } catch (err) { res.status(500).json({ error: err.message }); }
+  } catch (err) { handleError(res, err); }
 });
 
 // GET equipment
-router.get('/equipment', authMiddleware, async (req, res) => {
+router.get('/equipment', authMiddleware, staffOrDoctor, async (req, res) => {
   const { status, department_id } = req.query;
   try {
     let q = `
@@ -60,15 +93,15 @@ router.get('/equipment', authMiddleware, async (req, res) => {
     q += ' ORDER BY e.Equipment_Type, e.Name';
     const result = await query(q, params);
     res.json(result.recordset);
-  } catch (err) { res.status(500).json({ error: err.message }); }
+  } catch (err) { handleError(res, err); }
 });
 
 // GET current admissions view
-router.get('/admissions/current', authMiddleware, async (req, res) => {
+router.get('/admissions/current', authMiddleware, staffOrDoctor, async (req, res) => {
   try {
     const result = await query(`SELECT * FROM vw_CurrentAdmissions ORDER BY Admission_Date DESC`);
     res.json(result.recordset);
-  } catch (err) { res.status(500).json({ error: err.message }); }
+  } catch (err) { handleError(res, err); }
 });
 
 // GET departments
@@ -76,47 +109,54 @@ router.get('/departments', async (req, res) => {
   try {
     const result = await query(`SELECT * FROM Departments ORDER BY Name`);
     res.json(result.recordset);
-  } catch (err) { res.status(500).json({ error: err.message }); }
+  } catch (err) { handleError(res, err); }
 });
 
-// POST assign equipment to admission
-router.post('/equipment/assign', authMiddleware, async (req, res) => {
+// POST assign equipment to an admission (all items or none)
+router.post('/equipment/assign', authMiddleware, staffOnly, validate(assignSchema), async (req, res) => {
   const { admission_id, equipment_ids, notes } = req.body;
   try {
-    const selectedEquipment = Array.isArray(equipment_ids) ? equipment_ids : [];
-    for (const eqId of selectedEquipment) {
-      await query(`
-        INSERT INTO Patient_Assignments (Admission_ID, Equipment_ID, Assigned_By, Notes)
-        VALUES (@aid, @eid, NULL, @notes)
-      `, { aid: admission_id, eid: eqId, notes: notes || null });
-      
-      // Update equipment status to In_Use
-      await query(`UPDATE Equipment SET Status = 'In Use' WHERE Equipment_ID = @eid`, { eid: eqId });
-    }
+    await withTransaction(async ({ q }) => {
+      for (const eqId of equipment_ids) {
+        const claimed = await q(
+          `UPDATE Equipment SET Status = 'In-Use' OUTPUT INSERTED.Equipment_ID
+           WHERE Equipment_ID = @eid AND Status = 'Available'`, { eid: eqId });
+        if (!claimed.recordset.length) {
+          const err = new Error(`Equipment ${eqId} is not available`);
+          err.status = 409;
+          throw err;
+        }
+        await q(`INSERT INTO Patient_Assignments (Admission_ID, Equipment_ID, Assigned_By, Notes)
+                 VALUES (@aid, @eid, NULL, @notes)`, { aid: admission_id, eid: eqId, notes: notes || null });
+      }
+    });
     res.json({ success: true });
-  } catch (err) { res.status(500).json({ error: err.message }); }
+  } catch (err) {
+    if (err.status === 409) return res.status(409).json({ error: err.message });
+    handleError(res, err);
+  }
 });
 
-// POST release equipment from admission (on discharge)
-router.post('/equipment/release/:admissionId', authMiddleware, async (req, res) => {
+// POST release equipment from an admission (on discharge)
+router.post('/equipment/release/:admissionId', authMiddleware, staffOnly, async (req, res) => {
   try {
-    const result = await query(`
-      SELECT Equipment_ID FROM Patient_Assignments WHERE Admission_ID = @aid AND Released_At IS NULL
-    `, { aid: req.params.admissionId });
-    
-    for (const { Equipment_ID } of result.recordset) {
-      await query(`UPDATE Equipment SET Status = 'Available' WHERE Equipment_ID = @eid`, { eid: Equipment_ID });
-      await query(`UPDATE Patient_Assignments SET Released_At = GETDATE() WHERE Admission_ID = @aid AND Equipment_ID = @eid AND Released_At IS NULL`, { aid: req.params.admissionId, eid: Equipment_ID });
-    }
+    await withTransaction(async ({ q }) => {
+      await q(`UPDATE Equipment SET Status = 'Available'
+               WHERE Equipment_ID IN (SELECT Equipment_ID FROM Patient_Assignments
+                                      WHERE Admission_ID = @aid AND Released_At IS NULL)`, { aid: req.params.admissionId });
+      await q(`UPDATE Patient_Assignments SET Released_At = GETDATE()
+               WHERE Admission_ID = @aid AND Released_At IS NULL`, { aid: req.params.admissionId });
+    });
     res.json({ success: true });
-  } catch (err) { res.status(500).json({ error: err.message }); }
+  } catch (err) { handleError(res, err); }
 });
+
 // ============================================================
 // ROOMS CRUD
 // ============================================================
 
 // POST create room
-router.post('/rooms', authMiddleware, async (req, res) => {
+router.post('/rooms', authMiddleware, staffOnly, validate(roomSchema), async (req, res) => {
   const { room_number, room_type, department_id, floor, total_beds, daily_rate } = req.body;
   try {
     const result = await query(`
@@ -125,11 +165,11 @@ router.post('/rooms', authMiddleware, async (req, res) => {
       VALUES (@rn, @rt, @dept, @floor, @tb, @dr, 0, 1)
     `, { rn: room_number, rt: room_type, dept: department_id, floor: floor||null, tb: total_beds, dr: daily_rate||0 });
     res.status(201).json(result.recordset[0]);
-  } catch (err) { res.status(500).json({ error: err.message }); }
+  } catch (err) { handleError(res, err); }
 });
 
 // PUT update room
-router.put('/rooms/:id', authMiddleware, async (req, res) => {
+router.put('/rooms/:id', authMiddleware, staffOnly, validate(roomSchema.partial()), async (req, res) => {
   const { room_number, room_type, floor, total_beds, daily_rate, is_operational } = req.body;
   try {
     await query(`
@@ -138,15 +178,15 @@ router.put('/rooms/:id', authMiddleware, async (req, res) => {
       WHERE Room_ID=@id
     `, { rn: room_number, rt: room_type, floor: floor||null, tb: total_beds, dr: daily_rate||0, op: is_operational??1, id: req.params.id });
     res.json({ success: true });
-  } catch (err) { res.status(500).json({ error: err.message }); }
+  } catch (err) { handleError(res, err); }
 });
 
 // DELETE room
-router.delete('/rooms/:id', authMiddleware, async (req, res) => {
+router.delete('/rooms/:id', authMiddleware, adminOnly, async (req, res) => {
   try {
     await query(`DELETE FROM Rooms WHERE Room_ID=@id`, { id: req.params.id });
     res.json({ success: true });
-  } catch (err) { res.status(500).json({ error: err.message }); }
+  } catch (err) { handleError(res, err); }
 });
 
 // ============================================================
@@ -154,7 +194,7 @@ router.delete('/rooms/:id', authMiddleware, async (req, res) => {
 // ============================================================
 
 // GET all beds
-router.get('/beds', authMiddleware, async (req, res) => {
+router.get('/beds', authMiddleware, staffOnly, async (req, res) => {
   try {
     const result = await query(`
       SELECT b.Bed_ID, b.Bed_Number, b.Bed_Type, b.Status, b.Last_Sanitized, b.Room_ID,
@@ -165,11 +205,11 @@ router.get('/beds', authMiddleware, async (req, res) => {
       ORDER BY r.Room_Number, b.Bed_Number
     `);
     res.json(result.recordset);
-  } catch (err) { res.status(500).json({ error: err.message }); }
+  } catch (err) { handleError(res, err); }
 });
 
 // POST create bed
-router.post('/beds', authMiddleware, async (req, res) => {
+router.post('/beds', authMiddleware, staffOnly, validate(bedSchema), async (req, res) => {
   const { bed_number, bed_type, room_id } = req.body;
   try {
     const result = await query(`
@@ -178,11 +218,11 @@ router.post('/beds', authMiddleware, async (req, res) => {
       VALUES (@bn, @bt, @rid, 'Available', GETDATE())
     `, { bn: bed_number, bt: bed_type, rid: room_id });
     res.status(201).json(result.recordset[0]);
-  } catch (err) { res.status(500).json({ error: err.message }); }
+  } catch (err) { handleError(res, err); }
 });
 
 // PUT update bed
-router.put('/beds/:id', authMiddleware, async (req, res) => {
+router.put('/beds/:id', authMiddleware, staffOnly, validate(bedSchema.partial()), async (req, res) => {
   const { bed_number, bed_type, status } = req.body;
   try {
     await query(`
@@ -191,15 +231,15 @@ router.put('/beds/:id', authMiddleware, async (req, res) => {
       WHERE Bed_ID=@id
     `, { bn: bed_number, bt: bed_type, s: status, id: req.params.id });
     res.json({ success: true });
-  } catch (err) { res.status(500).json({ error: err.message }); }
+  } catch (err) { handleError(res, err); }
 });
 
 // DELETE bed
-router.delete('/beds/:id', authMiddleware, async (req, res) => {
+router.delete('/beds/:id', authMiddleware, adminOnly, async (req, res) => {
   try {
     await query(`DELETE FROM Beds WHERE Bed_ID=@id`, { id: req.params.id });
     res.json({ success: true });
-  } catch (err) { res.status(500).json({ error: err.message }); }
+  } catch (err) { handleError(res, err); }
 });
 
 // ============================================================
@@ -207,7 +247,7 @@ router.delete('/beds/:id', authMiddleware, async (req, res) => {
 // ============================================================
 
 // POST create equipment
-router.post('/equipment', authMiddleware, async (req, res) => {
+router.post('/equipment', authMiddleware, staffOnly, validate(equipmentSchema), async (req, res) => {
   const { name, equipment_type, serial_number, department_id, purchase_date, notes } = req.body;
   try {
     const result = await query(`
@@ -216,11 +256,11 @@ router.post('/equipment', authMiddleware, async (req, res) => {
       VALUES (@name, @et, @sn, @dept, 'Available', @pd, @notes)
     `, { name, et: equipment_type, sn: serial_number||null, dept: department_id||null, pd: purchase_date||null, notes: notes||null });
     res.status(201).json(result.recordset[0]);
-  } catch (err) { res.status(500).json({ error: err.message }); }
+  } catch (err) { handleError(res, err); }
 });
 
 // PUT update equipment
-router.put('/equipment/:id', authMiddleware, async (req, res) => {
+router.put('/equipment/:id', authMiddleware, staffOnly, validate(equipmentSchema), async (req, res) => {
   const { name, equipment_type, serial_number, department_id, status, notes } = req.body;
   try {
     await query(`
@@ -229,89 +269,14 @@ router.put('/equipment/:id', authMiddleware, async (req, res) => {
       WHERE Equipment_ID=@id
     `, { name, et: equipment_type, sn: serial_number||null, dept: department_id||null, s: status, notes: notes||null, id: req.params.id });
     res.json({ success: true });
-  } catch (err) { res.status(500).json({ error: err.message }); }
+  } catch (err) { handleError(res, err); }
 });
 
 // DELETE equipment
-router.delete('/equipment/:id', authMiddleware, async (req, res) => {
+router.delete('/equipment/:id', authMiddleware, adminOnly, async (req, res) => {
   try {
     await query(`DELETE FROM Equipment WHERE Equipment_ID=@id`, { id: req.params.id });
     res.json({ success: true });
-  } catch (err) { res.status(500).json({ error: err.message }); }
+  } catch (err) { handleError(res, err); }
 });
 module.exports = router;
-
-
-// ============================================================
-// api/billing.js
-// ============================================================
-const billingRouter = express.Router();
-
-// GET bills
-billingRouter.get('/', authMiddleware, async (req, res) => {
-  const { patient_id, status } = req.query;
-  try {
-    let q = `
-      SELECT b.*, p.Full_Name AS Patient_Name
-      FROM Billing b JOIN Patients p ON b.Patient_ID = p.Patient_ID
-      WHERE 1=1
-    `;
-    const params = {};
-    if (patient_id) { q += ' AND b.Patient_ID = @pid'; params.pid = patient_id; }
-    if (status)     { q += ' AND b.Payment_Status = @s'; params.s = status; }
-    q += ' ORDER BY b.Bill_Date DESC';
-    const result = await query(q, params);
-    res.json(result.recordset);
-  } catch (err) { res.status(500).json({ error: err.message }); }
-});
-
-// POST generate bill for admission
-billingRouter.post('/generate/:admissionId', authMiddleware, async (req, res) => {
-  const { payment_method } = req.body;
-  try {
-    const pool = await getPool();
-    const request = pool.request();
-    request.input('AdmissionID', sql.Int, req.params.admissionId);
-    request.input('PaymentMethod', sql.NVarChar, payment_method || null);
-    await request.execute('sp_GenerateBill');
-    res.json({ success: true });
-  } catch (err) { res.status(500).json({ error: err.message }); }
-});
-
-// PATCH process payment
-billingRouter.patch('/:id/pay', authMiddleware, async (req, res) => {
-  const { amount, payment_method } = req.body;
-  try {
-    // If amount not provided, charge the remaining balance
-    let payAmount = amount;
-    if (payAmount == null) {
-      const cur = await query(`SELECT Amount_Paid, Total_Amount FROM Billing WHERE Bill_ID = @id`, { id: req.params.id });
-      if (!cur.recordset.length) return res.status(404).json({ error: 'Bill not found' });
-      const row = cur.recordset[0];
-      const due = Number(row.Total_Amount || 0) - Number(row.Amount_Paid || 0);
-      payAmount = due > 0 ? due : 0;
-    }
-    await query(`
-      UPDATE Billing
-      SET Amount_Paid = ISNULL(Amount_Paid,0) + @amount,
-          Payment_Method = @method,
-          Payment_Status = CASE 
-            WHEN (ISNULL(Amount_Paid,0) + @amount) >= Total_Amount THEN 'Paid'
-            WHEN (ISNULL(Amount_Paid,0) + @amount) > 0 THEN 'Partial'
-            ELSE 'Pending' END
-      WHERE Bill_ID = @id
-    `, { amount: payAmount, method: payment_method || null, id: req.params.id });
-    res.json({ success: true });
-  } catch (err) { res.status(500).json({ error: err.message }); }
-});
-
-// GET bill as PDF
-billingRouter.get('/:id/pdf', authMiddleware, async (req, res) => {
-  try {
-    const { generateBillPDF } = require('../services/pdf-service');
-    const pdfBuffer = await generateBillPDF(req.params.id);
-    res.type('application/pdf').set('Content-Disposition', `attachment; filename="bill-${req.params.id}.pdf"`).send(pdfBuffer);
-  } catch (err) { res.status(500).json({ error: err.message }); }
-});
-
-module.exports = { resourcesRouter: router, billingRouter };

@@ -30,16 +30,16 @@ const doctors = [
 ];
 
 const patients = [
-  { name: 'Muhammad Ali Raza', dob: '1985-03-15', gender: 'Male', blood: 'B+', phone: '0321-5550001', email: 'ali.raza@email.com', address: 'House 5, Model Town, Lahore', contactName: 'Fatima Raza', contactPhone: '0321-5550002', pin: '1001' },
-  { name: 'Ayesha Nadeem', dob: '1992-07-22', gender: 'Female', blood: 'O+', phone: '0322-5550003', email: 'ayesha.n@email.com', address: 'Street 3, Gulberg, Lahore', contactName: 'Ahmed Nadeem', contactPhone: '0322-5550004', pin: '1002' },
-  { name: 'Tariq Mehmood', dob: '1965-11-08', gender: 'Male', blood: 'A-', phone: '0333-5550005', email: 'tariq.m@email.com', address: 'Flat 12, DHA Phase 4, Lahore', contactName: 'Sadia Mehmood', contactPhone: '0333-5550006', pin: '1003' },
-  { name: 'Sana Iqbal', dob: '2001-04-30', gender: 'Female', blood: 'AB+', phone: '0311-5550007', email: 'sana.i@email.com', address: 'Block C, Johar Town, Lahore', contactName: 'Wasim Iqbal', contactPhone: '0311-5550008', pin: '1004' },
-  { name: 'Hamid Ullah Khan', dob: '1978-09-12', gender: 'Male', blood: 'O-', phone: '0345-5550009', email: 'hamid.k@email.com', address: 'Village Road, Faisalabad', contactName: 'Rabia Khan', contactPhone: '0345-5550010', pin: '1005' },
-  { name: 'Zainab Hussain', dob: '2010-02-17', gender: 'Female', blood: 'B-', phone: '0300-5550011', email: 'zainab.h@email.com', address: 'Near Masjid, Multan', contactName: 'Ali Hussain', contactPhone: '0300-5550012', pin: '1006' },
-  { name: 'Adeel Chaudhry', dob: '1990-06-25', gender: 'Male', blood: 'A+', phone: '0312-5550013', email: 'adeel.c@email.com', address: 'Allama Iqbal Town, Lahore', contactName: 'Amna Chaudhry', contactPhone: '0312-5550014', pin: '1007' },
-  { name: 'Noor Fatima', dob: '1955-12-01', gender: 'Female', blood: 'AB-', phone: '0302-5550015', email: 'noor.f@email.com', address: 'Rawalpindi, Punjab', contactName: 'Usman Fatima', contactPhone: '0302-5550016', pin: '1008' },
-  { name: 'Rizwan Ahmed', dob: '1982-09-30', gender: 'Male', blood: 'O+', phone: '0303-5550017', email: 'rizwan.a@email.com', address: 'Garden Town, Lahore', contactName: 'Mehwish Ahmed', contactPhone: '0303-5550018', pin: '1009' },
-  { name: 'Fariha Khalid', dob: '1995-01-20', gender: 'Female', blood: 'A+', phone: '0304-5550019', email: 'fariha.k@email.com', address: 'Wapda Town, Lahore', contactName: 'Khalid Saeed', contactPhone: '0304-5550020', pin: '1010' },
+  { name: 'Muhammad Ali Raza', dob: '1985-03-15', gender: 'Male', blood: 'B+', phone: '0321-5550001', email: 'ali.raza@email.com', address: 'House 5, Model Town, Lahore', contactName: 'Fatima Raza', contactPhone: '0321-5550002', pin: '100001' },
+  { name: 'Ayesha Nadeem', dob: '1992-07-22', gender: 'Female', blood: 'O+', phone: '0322-5550003', email: 'ayesha.n@email.com', address: 'Street 3, Gulberg, Lahore', contactName: 'Ahmed Nadeem', contactPhone: '0322-5550004', pin: '100002' },
+  { name: 'Tariq Mehmood', dob: '1965-11-08', gender: 'Male', blood: 'A-', phone: '0333-5550005', email: 'tariq.m@email.com', address: 'Flat 12, DHA Phase 4, Lahore', contactName: 'Sadia Mehmood', contactPhone: '0333-5550006', pin: '100003' },
+  { name: 'Sana Iqbal', dob: '2001-04-30', gender: 'Female', blood: 'AB+', phone: '0311-5550007', email: 'sana.i@email.com', address: 'Block C, Johar Town, Lahore', contactName: 'Wasim Iqbal', contactPhone: '0311-5550008', pin: '100004' },
+  { name: 'Hamid Ullah Khan', dob: '1978-09-12', gender: 'Male', blood: 'O-', phone: '0345-5550009', email: 'hamid.k@email.com', address: 'Village Road, Faisalabad', contactName: 'Rabia Khan', contactPhone: '0345-5550010', pin: '100005' },
+  { name: 'Zainab Hussain', dob: '2010-02-17', gender: 'Female', blood: 'B-', phone: '0300-5550011', email: 'zainab.h@email.com', address: 'Near Masjid, Multan', contactName: 'Ali Hussain', contactPhone: '0300-5550012', pin: '100006' },
+  { name: 'Adeel Chaudhry', dob: '1990-06-25', gender: 'Male', blood: 'A+', phone: '0312-5550013', email: 'adeel.c@email.com', address: 'Allama Iqbal Town, Lahore', contactName: 'Amna Chaudhry', contactPhone: '0312-5550014', pin: '100007' },
+  { name: 'Noor Fatima', dob: '1955-12-01', gender: 'Female', blood: 'AB-', phone: '0302-5550015', email: 'noor.f@email.com', address: 'Rawalpindi, Punjab', contactName: 'Usman Fatima', contactPhone: '0302-5550016', pin: '100008' },
+  { name: 'Rizwan Ahmed', dob: '1982-09-30', gender: 'Male', blood: 'O+', phone: '0303-5550017', email: 'rizwan.a@email.com', address: 'Garden Town, Lahore', contactName: 'Mehwish Ahmed', contactPhone: '0303-5550018', pin: '100009' },
+  { name: 'Fariha Khalid', dob: '1995-01-20', gender: 'Female', blood: 'A+', phone: '0304-5550019', email: 'fariha.k@email.com', address: 'Wapda Town, Lahore', contactName: 'Khalid Saeed', contactPhone: '0304-5550020', pin: '100010' },
 ];
 
 const rooms = [
@@ -171,9 +171,9 @@ async function main() {
       .input('address', sql.NVarChar, pat.address)
       .input('cname', sql.NVarChar, pat.contactName)
       .input('cphone', sql.NVarChar, pat.contactPhone)
-      .input('pin', sql.NVarChar, pat.pin)
+      .input('pin', sql.NVarChar, await bcrypt.hash(pat.pin, 10))
       .query(`
-        INSERT INTO Patients (Full_Name, Date_Of_Birth, Gender, Blood_Group, Phone, Email, Address, Emergency_Contact_Name, Emergency_Contact_Phone, Portal_PIN, Is_Active)
+        INSERT INTO Patients (Full_Name, Date_Of_Birth, Gender, Blood_Group, Phone, Email, Address, Emergency_Contact_Name, Emergency_Contact_Phone, Portal_PIN_Hash, Is_Active)
         VALUES (@name, @dob, @gender, @blood, @phone, @email, @address, @cname, @cphone, @pin, 1)
       `);
   }

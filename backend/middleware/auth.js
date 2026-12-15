@@ -1,24 +1,57 @@
+// middleware/auth.js — JWT authentication and role-based authorization
 const jwt = require('jsonwebtoken');
 
-const SECRET = process.env.JWT_SECRET || 'hospital_secret_2024';
+const SECRET = process.env.JWT_SECRET;
+if (!SECRET || SECRET.length < 16) {
+  throw new Error('JWT_SECRET is missing or too short (min 16 chars). Set it in .env before starting the server.');
+}
+
+const ADMIN_ROLES = ['Super Admin', 'Admin'];
+const STAFF_ROLES = ['Super Admin', 'Admin', 'Receptionist', 'Finance'];
 
 function authMiddleware(req, res, next) {
   const header = req.headers.authorization || '';
-  const token = header.split(' ')[1];
-  if (!token) return res.status(401).json({ error: 'No token provided' });
+  const [scheme, token] = header.split(' ');
+  if (scheme !== 'Bearer' || !token) return res.status(401).json({ error: 'No token provided' });
   try {
     req.user = jwt.verify(token, SECRET);
     next();
   } catch (err) {
-    return res.status(401).json({ error: 'Invalid token' });
+    return res.status(401).json({ error: 'Invalid or expired token' });
   }
 }
 
-function adminOnly(req, res, next) {
-  if (!req.user || !['Super Admin','Admin'].includes(req.user.role)) {
-    return res.status(403).json({ error: 'Admin access required' });
-  }
-  next();
+// Allow only the given roles. Patients carry role "Patient".
+function requireRole(...roles) {
+  return (req, res, next) => {
+    if (!req.user || !roles.includes(req.user.role)) {
+      return res.status(403).json({ error: 'You do not have permission to do this' });
+    }
+    next();
+  };
 }
 
-module.exports = { authMiddleware, adminOnly, SECRET };
+const adminOnly = requireRole(...ADMIN_ROLES);
+const staffOnly = requireRole(...STAFF_ROLES);
+const doctorOnly = requireRole('Doctor');
+const staffOrDoctor = requireRole(...STAFF_ROLES, 'Doctor');
+
+// Staff and doctors may access any patient; a patient may only access their own record.
+function patientSelfOrStaff(param = 'id') {
+  return (req, res, next) => {
+    const role = req.user && req.user.role;
+    if (role === 'Patient') {
+      if (Number(req.params[param]) !== Number(req.user.id)) {
+        return res.status(403).json({ error: 'Access denied' });
+      }
+      return next();
+    }
+    if (STAFF_ROLES.includes(role) || role === 'Doctor') return next();
+    return res.status(403).json({ error: 'Access denied' });
+  };
+}
+
+module.exports = {
+  authMiddleware, requireRole, adminOnly, staffOnly, doctorOnly, staffOrDoctor,
+  patientSelfOrStaff, SECRET, ADMIN_ROLES, STAFF_ROLES,
+};

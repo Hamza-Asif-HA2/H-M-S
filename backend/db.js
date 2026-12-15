@@ -99,7 +99,6 @@ async function query(queryStr, params = {}) {
   } catch (err) {
     console.error('SQL Query Error:', err.message);
     console.error('Query:', queryStr);
-    console.error('Params:', params);
     throw err;
   }
 }
@@ -115,9 +114,34 @@ async function execProc(procName, params = {}) {
   } catch (err) {
     console.error('SQL ExecProc Error:', err.message);
     console.error('Proc:', procName);
-    console.error('Params:', params);
     throw err;
   }
 }
 
-module.exports = { sql, getPool, query, execProc, buildConfig };
+// Run fn(tx) inside a SQL transaction. fn receives a helper `q(text, params)` bound to the transaction.
+async function withTransaction(fn) {
+  const p = await getPool();
+  const tx = new sql.Transaction(p);
+  await tx.begin();
+  const q = async (text, params = {}) => {
+    const request = new sql.Request(tx);
+    for (const [key, val] of Object.entries(params)) request.input(key, val);
+    return request.query(text);
+  };
+  const proc = async (name, inputs = {}, outputs = {}) => {
+    const request = new sql.Request(tx);
+    for (const [key, [type, val]] of Object.entries(inputs)) request.input(key, type, val);
+    for (const [key, type] of Object.entries(outputs)) request.output(key, type);
+    return request.execute(name);
+  };
+  try {
+    const result = await fn({ q, proc, tx });
+    await tx.commit();
+    return result;
+  } catch (err) {
+    try { await tx.rollback(); } catch (_) { /* already rolled back */ }
+    throw err;
+  }
+}
+
+module.exports = { sql, getPool, query, execProc, withTransaction, buildConfig };

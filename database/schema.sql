@@ -70,7 +70,8 @@ CREATE TABLE Patients (
     Emergency_Contact_Name  NVARCHAR(150),
     Emergency_Contact_Phone NVARCHAR(20),
     Registration_Date DATETIME DEFAULT GETDATE(),
-    Portal_PIN      NVARCHAR(10) DEFAULT '0000',  -- simple 4-digit PIN for portal
+    Portal_PIN      NVARCHAR(10) NULL,            -- legacy plaintext PIN (migrated to hash on first login)
+    Portal_PIN_Hash NVARCHAR(100) NULL,           -- bcrypt hash of the portal PIN
     Is_Active       BIT DEFAULT 1
 );
 GO

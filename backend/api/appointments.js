@@ -1,15 +1,24 @@
 // api/appointments.js
 const express = require('express');
 const { query, getPool, sql } = require('../db');
-const { authMiddleware } = require('../middleware/auth');
+const { authMiddleware, staffOnly, staffOrDoctor, STAFF_ROLES } = require('../middleware/auth');
+const { publicWriteLimiter } = require('../middleware/rateLimit');
+const { handleError, numericParams, validate, z } = require('../utils/http');
 const router = express.Router();
 
-// Validate numeric doctorId param (used by /availability/:doctorId)
-router.param('doctorId', (req, res, next, val) => {
-  if (!/^\d+$/.test(String(val))) return res.status(400).json({ error: 'Invalid doctor id parameter' });
-  req.params.doctorId = parseInt(val, 10);
-  next();
+numericParams(router, 'id', 'doctorId');
+
+const STATUSES = ['Scheduled', 'Confirmed', 'Completed', 'Cancelled', 'No-Show'];
+const bookSchema = z.object({
+  patient_id: z.coerce.number().int().positive().optional(),
+  doctor_id: z.coerce.number().int().positive(),
+  appointment_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  start_time: z.string().regex(/^\d{1,2}:\d{2}(:\d{2})?$/),
+  end_time: z.string().regex(/^\d{1,2}:\d{2}(:\d{2})?$/),
+  type: z.string().trim().max(30).optional().nullable(),
+  reason: z.string().trim().max(500).optional().nullable(),
 });
+const statusSchema = z.object({ status: z.enum(STATUSES) });
 
 function toHHMM(value) {
   if (!value) return null;
@@ -75,7 +84,7 @@ function normalizeAppointmentType(value) {
 }
 
 // GET all appointments
-router.get('/', authMiddleware, async (req, res) => {
+router.get('/', authMiddleware, staffOrDoctor, async (req, res) => {
   const { date, doctor_id, patient_id, status } = req.query;
   try {
     let q = `
@@ -95,13 +104,18 @@ router.get('/', authMiddleware, async (req, res) => {
     q += ' ORDER BY a.Appointment_Date DESC, a.Start_Time';
     const result = await query(q, params);
     res.json(result.recordset);
-  } catch (err) { res.status(500).json({ error: err.message }); }
+  } catch (err) { handleError(res, err); }
 });
 
 // POST book appointment
-router.post('/', async (req, res) => {  // Public route (patients can book)
-  const { patient_id, doctor_id, appointment_date, start_time, end_time, type, reason } = req.body;
+// Patients book for themselves; staff may book for any patient.
+router.post('/', publicWriteLimiter, authMiddleware, validate(bookSchema), async (req, res) => {
+  const { doctor_id, appointment_date, start_time, end_time, type, reason } = req.body;
+  const patient_id = req.user.role === 'Patient' ? req.user.id : req.body.patient_id;
   try {
+    if (req.user.role !== 'Patient' && !STAFF_ROLES.includes(req.user.role)) {
+      return res.status(403).json({ error: 'Access denied' });
+    }
     const startSqlTime = normalizeSqlTime(start_time);
     const endSqlTime = normalizeSqlTime(end_time);
     const startDateTime = timeToDate(start_time);
@@ -170,20 +184,28 @@ router.post('/', async (req, res) => {  // Public route (patients can book)
     res.status(201).json({ appointment_id: appointmentId });
   } catch (err) {
     // Handle trigger-raised errors gracefully
-    const msg = err.message;
+    const msg = err.message || '';
     if (msg.includes('BOOKING_CONFLICT')) return res.status(409).json({ error: 'Doctor is already booked at this time.' });
     if (msg.includes('ROOM_CONFLICT'))    return res.status(409).json({ error: 'Room is already booked at this time.' });
-    res.status(500).json({ error: err.message });
+    handleError(res, err);
   }
 });
 
 // PATCH update appointment status
-router.patch('/:id/status', authMiddleware, async (req, res) => {
+// Staff and doctors set any status; a patient may only cancel their own appointment.
+router.patch('/:id/status', authMiddleware, validate(statusSchema), async (req, res) => {
   const { status } = req.body;
   try {
+    if (req.user.role === 'Patient') {
+      if (status !== 'Cancelled') return res.status(403).json({ error: 'Patients can only cancel appointments' });
+      const own = await query(`SELECT 1 AS ok FROM Appointments WHERE Appointment_ID=@id AND Patient_ID=@pid`, { id: req.params.id, pid: req.user.id });
+      if (!own.recordset.length) return res.status(403).json({ error: 'Access denied' });
+    } else if (![...STAFF_ROLES, 'Doctor'].includes(req.user.role)) {
+      return res.status(403).json({ error: 'Access denied' });
+    }
     await query(`UPDATE Appointments SET Status=@s WHERE Appointment_ID=@id`, { s: status, id: req.params.id });
     res.json({ success: true });
-  } catch (err) { res.status(500).json({ error: err.message }); }
+  } catch (err) { handleError(res, err); }
 });
 
 // GET doctor availability for a date (with available time slots)
@@ -245,17 +267,17 @@ router.get('/availability/:doctorId', async (req, res) => {
     }
 
     res.json({ slots });
-  } catch (err) { res.status(500).json({ error: err.message }); }
+  } catch (err) { handleError(res, err); }
 });
 
-// DELETE appointment (admin or patient can cancel own)
-router.delete('/:id', authMiddleware, async (req, res) => {
+// DELETE appointment (staff only; patients cancel through PATCH status)
+router.delete('/:id', authMiddleware, staffOnly, async (req, res) => {
   try {
     // Remove any billing tied to this appointment first to avoid FK constraint errors
     await query(`DELETE FROM Billing WHERE Appointment_ID=@id`, { id: req.params.id });
     await query(`DELETE FROM Appointments WHERE Appointment_ID=@id`, { id: req.params.id });
     res.json({ success: true });
-  } catch (err) { res.status(500).json({ error: err.message }); }
+  } catch (err) { handleError(res, err); }
 });
 
 module.exports = router;
